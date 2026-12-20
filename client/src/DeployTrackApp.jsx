@@ -195,9 +195,9 @@ export default function DeployTrackApp() {
           deploy<span>track</span>
         </a>
         <div className="workspace-chip">
-          <div className="workspace-logo">N</div>
+          <div className="workspace-logo">W</div>
           <span>
-            <b>Northstar Labs</b>
+            <b>My Workspace</b>
             <small>Engineering workspace</small>
           </span>
         </div>

@@ -7,95 +7,81 @@
   color: #202438;
 }
 
-body {
-  font-family: "IBM Plex Sans", Arial, sans-serif;
-  font-size: 14px;
-  line-height: 1.5;
-}
-
+body,
 button,
 input,
 select,
 textarea {
-  font-family: inherit;
+  font-family: "IBM Plex Sans", Arial, sans-serif;
 }
 
-.brand-name,
+body {
+  font-size: 14px;
+  line-height: 1.5;
+}
+
 .brand,
-.workspace-avatar,
-.nav-count,
-.plan-card > strong,
-.hero h1,
+.welcome-copy h1,
 .metric > strong,
 .panel-header h2,
-.metric-head,
 .auth-card h1,
 .auth-side h2,
 .dialog > header h2 {
-  font-family: "IBM Plex Sans", Arial, sans-serif;
-  font-optical-sizing: auto;
-  letter-spacing: -0.025em;
+  letter-spacing: -0.035em;
 }
 
-.sidebar-label,
-.eyebrow,
-.hero-art-caption,
-.table-head,
-.auth-kicker,
-.auth-side-kicker,
-.auth-side-caption {
-  font-family: "IBM Plex Sans", Arial, sans-serif;
-  letter-spacing: 0.075em;
-}
-
-.sidebar-label {
-  font-size: 10px;
-}
-
-.workspace-copy strong,
-.user-copy strong {
+.workspace-chip b,
+.profile b {
   font-size: 13px;
+  font-weight: 600;
 }
 
-.workspace-copy small,
-.user-copy small,
-.plan-card > p,
-.plan-card > button {
+.workspace-chip small,
+.profile small {
   font-size: 11px;
 }
 
-.nav-item {
-  font-size: 13px;
-}
-
-.breadcrumb,
-.topbar-right {
-  font-size: 12px;
-}
-
-.hero h1 {
-  font-size: 32px;
-  line-height: 1.18;
-}
-
-.hero-content > p,
-.auth-side > p {
-  font-size: 14px;
-}
-
-.eyebrow,
-.hero-art-caption {
+.sidebar .nav-label {
   font-size: 10px;
 }
 
-.button,
-.text-action,
-.metric-head {
+.sidebar nav button {
+  font-size: 13px;
+}
+
+.crumb,
+.top-actions {
   font-size: 12px;
 }
 
-.metric-head > span {
-  font-weight: 500;
+.live-label {
+  font-size: 10px;
+}
+
+.welcome-copy h1 {
+  font-size: 34px;
+  line-height: 1.16;
+}
+
+.welcome-copy > p,
+.auth-card > p,
+.auth-side > p {
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.overline,
+.auth-kicker,
+.auth-side-kicker,
+.banner-art > small {
+  font-size: 10px;
+  letter-spacing: 0.08em;
+}
+
+.metric-head,
+.button,
+.text-action {
+  font-size: 12px;
 }
 
 .metric > strong {
@@ -105,7 +91,9 @@ textarea {
 
 .metric-foot,
 .table-row,
-.date-cell {
+.date-cell,
+.severity-row,
+.page-footer {
   font-size: 11px;
 }
 
@@ -115,25 +103,17 @@ textarea {
 
 .table-head {
   font-size: 10px;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.055em;
 }
 
 .service-version b {
   font-size: 12px;
 }
 
-.service-version small,
-.severity-row,
-.list-search input,
-.empty-record > small,
-.page-footer {
-  font-size: 11px;
-}
-
-.deploy-cols .service-version small {
+.service-version small {
   font-family: "IBM Plex Mono", "Courier New", monospace;
+  font-size: 10px;
   letter-spacing: -0.02em;
-  color: #727587;
 }
 
 .env,
@@ -142,31 +122,14 @@ textarea {
   font-variant-numeric: tabular-nums;
 }
 
-.empty-record > b {
-  font-size: 13px;
-}
-
-.page-footer {
-  line-height: 1.4;
-}
-
-.form-field,
-.dialog form,
-.auth-switch,
-.secondary,
-.list-error,
-.auth-error {
+.form-field {
   font-size: 12px;
 }
 
 .form-field input,
-.form-field select {
+.form-field select,
+.form-field textarea {
   font-size: 14px;
-}
-
-.auth-kicker,
-.auth-side-kicker {
-  font-size: 10px;
 }
 
 .auth-card h1 {
@@ -174,9 +137,8 @@ textarea {
   line-height: 1.2;
 }
 
-.auth-card > p {
-  font-size: 14px;
-  line-height: 1.55;
+.auth-switch {
+  font-size: 12px;
 }
 
 .auth-side h2 {
@@ -192,11 +154,11 @@ textarea {
 }
 
 @media (max-width: 640px) {
-  .hero h1 {
+  .welcome-copy h1 {
     font-size: 27px;
   }
 
-  .hero-content > p {
+  .welcome-copy > p {
     font-size: 12px;
   }
 
