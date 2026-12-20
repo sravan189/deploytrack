@@ -13,6 +13,13 @@ DeployTrack helps small engineering teams keep service releases and incidents co
 - MongoDB aggregation dashboard with success rate, environment totals, incident severity counts and recent deployments.
 - Seed data, request validation, centralized errors, loading/empty/error UI states, responsive layout and REST Client requests.
 
+## Technology stack
+
+- **Frontend:** React 18, Vite 6, Lucide icons, responsive CSS.
+- **Backend:** Node.js 22, Express 4, Mongoose 8, Zod, JWT and bcryptjs.
+- **Database:** MongoDB Atlas (MongoDB 8 cluster).
+- **Hosting and automation:** Render web service and GitHub Actions (lint, tests and production build).
+
 ## Architecture
 
 ```text
@@ -48,7 +55,7 @@ npm run build     # production frontend build
 npm run seed      # idempotent demo records
 ```
 
-Open http://localhost:5173. API health is at http://localhost:5000/api/health. Seed demo credentials: `admin@deploytrack.dev` and `engineer@deploytrack.dev`, password `DeployTrack2026!`. Change or remove demo accounts before using a shared deployment.
+Open http://localhost:5173. API health is at http://localhost:5000/api/health. For the live demo, create an account from the sign-in page. The seed command creates local demo accounts `admin@deploytrack.dev` and `engineer@deploytrack.dev`, both with password `DeployTrack2026!`; it is not run against the public database. Change or remove these demo credentials before exposing a locally seeded database.
 
 ## API
 
@@ -83,36 +90,38 @@ Success responses use `{ success: true, data, meta? }`. Errors use `{ success: f
 
 ## Testing and debugging
 
-The current automated tests cover incident input validation. Use [`docs/api.http`](docs/api.http) with VS Code REST Client for repeatable HTTP checks. Manual pass: register and sign in, create a service, create and advance a deployment, report and resolve an incident, confirm dashboard counts, then test malformed IDs, duplicate release, archived-service deployment and resolution without notes. Database API integration tests and component tests remain a gap.
+`npm test` currently runs 16 Node test-runner checks: public health behavior, protected-route and auth validation, shared 404/error envelopes, Mongoose schema validation and indexes, plus deployment and incident transition rules. These tests run without a live database. `npm run lint` and `npm run build` also pass locally. The public Render health endpoint and app pages were smoke-checked after deployment. Database-backed CRUD/API integration tests, browser workflow tests, and React component tests are still missing; the full register-to-incident workflow has not been independently verified end to end. Use [`docs/api.http`](docs/api.http) for repeatable manual HTTP checks.
 
 ## Hosting
 
 ### Gemini release notes
 
-The deployment form can polish a draft with Gemini. Enter notes and select **Polish with Gemini** to send the draft, version and environment to Google. Review the result before saving. Set `GEMINI_API_KEY` in the server environment to enable it; `GEMINI_MODEL` optionally overrides the default `gemini-2.5-flash`. Obtain a key from [Google AI Studio](https://aistudio.google.com/apikey). Without a key, the app returns a configuration error. Live Gemini requests have not been verified without an account key.
+The deployment form can polish a draft with Gemini. Enter notes and select **Polish with Gemini** to send the draft, version and environment to Google. Review the result before saving. Set `GEMINI_API_KEY` in the server environment to enable it; `GEMINI_MODEL` optionally overrides the default `gemini-2.5-flash`. Obtain a key from [Google AI Studio](https://aistudio.google.com/apikey). Without a key, the app returns a configuration error. Live Gemini generation is not part of the verified smoke checks.
 
-The included `render.yaml` describes a single Node web service that builds the React client and serves it alongside the Express API. In your hosting account, connect the repository and create a Blueprint from this file. Supply `MONGODB_URI` from your MongoDB Atlas database when prompted. The blueprint generates `JWT_SECRET`; keep both values in the host's environment settings. The service health check is `/api/health`. No hosted service is provisioned by committing the file.
+The included `render.yaml` describes the single Node web service that builds the React client and serves it alongside the Express API. The currently configured service is live at the link above, connected to MongoDB Atlas, and uses `/api/health` as its health check. Its runtime secrets are set in Render and are not committed here. Atlas currently allows Render connections through a broad `0.0.0.0/0` access-list entry because the free Render service has no fixed outbound IP range; the database user is limited to `readWrite` on the `deploytrack` database.
 
 ## Screenshots and demo
 
-The deployed sign-in page uses a split layout, dark release-visibility panel, and a simple email/password form. The supplied recording shows Frigga's CodeZero account sign-in page; it is an account onboarding reference, not a DeployTrack screen. The live app and its health endpoint are linked above. No project screenshots or demo video are included in this repository yet; capture them from the live app before treating that part of the submission checklist as complete.
+The deployed dashboard uses a dark navigation rail, release overview, metrics and recent activity. The supplied recording shows Frigga's CodeZero account sign-in page; it is an account onboarding reference, not a DeployTrack screen. The live app and its health endpoint are linked above. A live dashboard screenshot is included below; no demo video is included yet.
+
+![DeployTrack live dashboard](docs/screenshots/live-dashboard.jpg)
 
 ## Code0 development log
 
-CodeZero's Git Tree was used to inspect the release filter diff, service actions commit and published baseline. The Functions view could not trace the unindexed repository, and the earlier chat attempt lacked its configured CLI. See the [development log](docs/code0-log.md) for the actual contributions, independent checks and outcomes.
+CodeZero's Git Tree was used to inspect the release filter diff, service actions commit and published baseline. The Functions view could not trace the unindexed repository. Both an earlier chat attempt and a read-only rubric review in this session failed before returning findings because the configured Copilot CLI and selected `gpt-5.5` model were unavailable to the connected account. No chat output or AI-generated code is attributed to Code0. See the [development log](docs/code0-log.md) for the actual contributions, independent checks and outcomes.
 
 ## Known limitations
 
 - No refresh-token rotation or httpOnly cookie; the demo stores a one-day JWT in localStorage.
 - UI role controls are not complete; backend authorization is authoritative.
-- No CI/CD integration, email notifications, tenant isolation, file uploads or live sockets.
+- No deployment webhook integration for release records, email notifications, tenant isolation, file uploads or live sockets. GitHub Actions runs lint, tests and the build; Render deploys from GitHub.
 - Automated API integration and React component tests are still needed. Seed users are for local demo only.
-- No screenshot is committed yet; capture it after running the app against a configured database.
+- Atlas currently accepts connections from any IP; replace this with a narrower Render egress range if the hosting plan provides fixed outbound addresses.
 
 ## Submission checklist
 
 1. Run tests, lint, build and manual HTTP workflow against your MongoDB.
-2. Capture real screenshots and complete the Code0 log after using Code0.
+2. Record a short demo video; one live dashboard screenshot is committed. Review the honest Code0 activity log.
 3. Review the [public repository](https://github.com/sravan189/deploytrack) and [live app](https://deploytrack-8v6m.onrender.com); the health endpoint is [here](https://deploytrack-8v6m.onrender.com/api/health).
 4. Rehearse the implementation decisions in your own words; the interview requires explaining every component.
 
