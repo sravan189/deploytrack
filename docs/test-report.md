@@ -4,7 +4,7 @@
 
 On 2026-12-20, `npm test` passed 27 Node tests, `npm run lint` passed for the client and server, and `npm run build` produced the production client bundle. `npm audit --audit-level=high` reported zero vulnerabilities. A local smoke check sent a request through Vite's `/api` proxy to a temporary HTTP upstream on port 5000 and received the expected response.
 
-A headless Chrome screenshot of the local production sign-in page at 1440 by 960 pixels was inspected. It shows the IBM Plex Sans heading styles and no Northstar sample branding. The live Render page and responsive browser sizes were not available for inspection from this session.
+A headless Chrome screenshot of the local production sign-in page at 1440 by 960 pixels was inspected. It shows the IBM Plex Sans heading styles and no placeholder workspace branding. The live Render page and responsive browser sizes were not available for inspection from this session.
 
 Eight Supertest route checks call the Express application with controlled Mongoose model stubs. They cover invalid service input and pagination, admin-only service archival, archived-service and duplicate-deployment guards, invalid deployment transitions, incident/service link validation, and engineer delete permissions.
 
