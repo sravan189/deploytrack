@@ -1,0 +1,44 @@
+@base = http://localhost:5000/api
+@token = paste-a-token-from-login-here
+
+### Health
+GET {{base}}/health
+
+### Register (use a new email; password at least 8 characters)
+POST {{base}}/auth/register
+Content-Type: application/json
+
+{"name":"Demo Engineer","email":"demo@example.dev","password":"local-demo-password"}
+
+### Sign in; copy data.token to @token
+POST {{base}}/auth/login
+Content-Type: application/json
+
+{"email":"admin@deploytrack.dev","password":"DeployTrack2026!"}
+
+### Current user
+GET {{base}}/auth/me
+Authorization: Bearer {{token}}
+
+### Dashboard summary
+GET {{base}}/dashboard/summary
+Authorization: Bearer {{token}}
+
+### List active services
+GET {{base}}/services?status=active&page=1&limit=10
+Authorization: Bearer {{token}}
+
+### List production deployments
+GET {{base}}/deployments?environment=production&page=1&limit=10
+Authorization: Bearer {{token}}
+
+### List incidents
+GET {{base}}/incidents?severity=high&status=investigating&page=1&limit=10
+Authorization: Bearer {{token}}
+
+### Invalid deployment (expected 400)
+POST {{base}}/deployments
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"version":"not-semver","environment":"qa"}
