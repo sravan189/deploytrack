@@ -1,0 +1,25 @@
+.list-actions select,
+.pagination button,
+.row-actions button {
+  border: 1px solid #e1e2ec;
+  background: #fff;
+  color: #464961;
+  border-radius: 7px;
+  padding: 7px 10px;
+  font-size: 12px;
+}
+
+.pagination {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 0 0;
+  color: #686a7d;
+  font-size: 12px;
+}
+
+.pagination button:disabled { opacity: .45; cursor: default; }
+.row-actions { display: flex; gap: 4px; margin-top: 4px; }
+.row-actions button { padding: 3px 6px; }
+.list-actions { flex-wrap: wrap; }

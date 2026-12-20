@@ -20,8 +20,10 @@ router.post('/draft-notes', asyncHandler(async (req, res) => {
   }
 }));
 router.get('/', asyncHandler(async (req, res) => {
-  const query = z.object({ service: z.string().regex(/^[a-f\d]{24}$/i).optional(), environment: z.enum(['dev', 'staging', 'production']).optional(), status: z.enum(['pending', 'success', 'failed', 'rolled_back']).optional(), page: z.coerce.number().int().min(1).default(1), limit: z.coerce.number().int().min(1).max(50).default(10) }).parse(req.query);
-  const filter = Object.fromEntries(Object.entries(query).filter(([key, value]) => ['service', 'environment', 'status'].includes(key) && value)); const [data, total] = await Promise.all([Deployment.find(filter).populate('service', 'name').populate('deployedBy', 'name').sort({ createdAt: -1 }).skip((query.page - 1) * query.limit).limit(query.limit).lean(), Deployment.countDocuments(filter)]);
+  const query = z.object({ service: z.string().regex(/^[a-f\d]{24}$/i).optional(), environment: z.enum(['dev', 'staging', 'production']).optional(), status: z.enum(['pending', 'success', 'failed', 'rolled_back']).optional(), from: z.coerce.date().optional(), to: z.coerce.date().optional(), page: z.coerce.number().int().min(1).default(1), limit: z.coerce.number().int().min(1).max(50).default(10) }).refine(q => !q.from || !q.to || q.from <= q.to, 'From must be before or equal to to.').parse(req.query);
+  const filter = Object.fromEntries(Object.entries(query).filter(([key, value]) => ['service', 'environment', 'status'].includes(key) && value));
+  if (query.from || query.to) filter.createdAt = { ...(query.from && { $gte: query.from }), ...(query.to && { $lte: query.to }) };
+  const [data, total] = await Promise.all([Deployment.find(filter).populate('service', 'name').populate('deployedBy', 'name').sort({ createdAt: -1 }).skip((query.page - 1) * query.limit).limit(query.limit).lean(), Deployment.countDocuments(filter)]);
   res.json({ success: true, data, meta: { page: query.page, limit: query.limit, total, totalPages: Math.ceil(total / query.limit) } });
 }));
 router.post('/', asyncHandler(async (req, res) => {

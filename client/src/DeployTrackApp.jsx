@@ -59,6 +59,10 @@ export default function DeployTrackApp() {
     [items, setItems] = useState([]),
     [services, setServices] = useState([]),
     [query, setQuery] = useState(""),
+    [filter, setFilter] = useState(""),
+    [listPage, setListPage] = useState(1),
+    [meta, setMeta] = useState(null),
+    [editing, setEditing] = useState(null),
     [modal, setModal] = useState(false),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
@@ -70,18 +74,22 @@ export default function DeployTrackApp() {
       const [stats, serviceList] = await Promise.all([
         call("/dashboard/summary", token),
         call(
-          `/services?limit=50&status=active${query ? `&q=${encodeURIComponent(query)}` : ""}`,
+          `/services?limit=50&status=active`,
           token,
         ),
       ]);
       setSummary(stats.data);
       setServices(serviceList.data);
       if (page !== "Overview") {
-        const list = await call(
-          `/${page.toLowerCase()}?limit=50${query ? `&q=${encodeURIComponent(query)}` : ""}`,
-          token,
-        );
+        const params = new URLSearchParams({ page: String(listPage), limit: "10" });
+        if (page === "Services") {
+          if (query.trim()) params.set("q", query.trim());
+          if (filter) params.set("status", filter);
+        }
+        if (page === "Deployments" && filter) params.set("environment", filter);
+        const list = await call(`/${page.toLowerCase()}?${params}`, token);
         setItems(list.data || []);
+        setMeta(list.meta);
       }
     } catch (err) {
       setError(err.message);
@@ -89,7 +97,15 @@ export default function DeployTrackApp() {
   };
   useEffect(() => {
     load();
-  }, [token, page, query]);
+  }, [token, page, query, filter, listPage]);
+  function navigate(next) {
+    setPage(next);
+    setQuery("");
+    setFilter("");
+    setListPage(1);
+    setItems([]);
+    setMeta(null);
+  }
   const login = (data) => {
     setSession(data);
     localStorage.setItem("deploytrack-session", JSON.stringify(data));
@@ -104,11 +120,12 @@ export default function DeployTrackApp() {
     setError("");
     const values = Object.fromEntries(new FormData(e.currentTarget));
     try {
-      await call(`/${page.toLowerCase()}`, token, {
-        method: "POST",
+      await call(`/${page.toLowerCase()}${editing ? `/${editing._id}` : ""}`, token, {
+        method: editing ? "PATCH" : "POST",
         body: JSON.stringify(values),
       });
       setModal(false);
+      setEditing(null);
       await load();
     } catch (err) {
       setError(err.message);
@@ -116,10 +133,14 @@ export default function DeployTrackApp() {
       setBusy(false);
     }
   }
-  async function advanceDeployment(item) {
-    const next = { pending: 'success', success: 'rolled_back' }[item.status];
+  async function advanceDeployment(item, next) {
     if (!next) return;
     try { await call(`/deployments/${item._id}/status`, token, { method: 'PATCH', body: JSON.stringify({ status: next }) }); await load(); }
+    catch (err) { setError(err.message); }
+  }
+  async function archiveService(item) {
+    if (!window.confirm(`Archive ${item.name}? Its release history will be kept.`)) return;
+    try { await call(`/services/${item._id}/archive`, token, { method: "PATCH" }); await load(); }
     catch (err) { setError(err.message); }
   }
   async function advanceIncident(item) {
@@ -174,7 +195,7 @@ export default function DeployTrackApp() {
           {nav.map(([label, Icon]) => (
             <button
               key={label}
-              onClick={() => setPage(label)}
+              onClick={() => navigate(label)}
               className={page === label ? "active" : ""}
             >
               <Icon size={17} />
@@ -250,7 +271,8 @@ export default function DeployTrackApp() {
               <button
                 className="primary"
                 onClick={() => {
-                  setPage("Deployments");
+                  navigate("Deployments");
+                  setEditing(null);
                   setModal(true);
                 }}
               >
@@ -313,7 +335,7 @@ export default function DeployTrackApp() {
                     className="text-action"
                     onClick={() => {
                       setQuery("");
-                      setPage("Deployments");
+                      navigate("Deployments");
                     }}
                   >
                     All deployments →
@@ -347,18 +369,23 @@ export default function DeployTrackApp() {
                   <h2>{page}</h2>
                 </div>
                 <div className="list-actions">
-                  <label className="list-search">
+                  {page === "Services" && <label className="list-search">
                     <Search size={15} />
                     <input
                       placeholder={`Search ${page.toLowerCase()}...`}
                       value={query}
-                      onChange={(event) => setQuery(event.target.value)}
+                      onChange={(event) => { setQuery(event.target.value); setListPage(1); }}
                     />
-                  </label>
+                  </label>}
+                  {(page === "Services" || page === "Deployments") && <select aria-label={page === "Services" ? "Filter service status" : "Filter environment"} value={filter} onChange={e => { setFilter(e.target.value); setListPage(1); }}>
+                    <option value="">{page === "Services" ? "Active services" : "All environments"}</option>
+                    {(page === "Services" ? ["active", "archived"] : ["dev", "staging", "production"]).map(value => <option key={value} value={value}>{value}</option>)}
+                  </select>}
                   <button
                     className="primary"
                     onClick={() => {
                       setError("");
+                      setEditing(null);
                       setModal(true);
                     }}
                   >
@@ -375,10 +402,11 @@ export default function DeployTrackApp() {
             {page === "Deployments" ? (
               <DeployTable rows={items} onStatus={advanceDeployment} />
               ) : page === "Services" ? (
-                <ServiceTable rows={items} />
+                <ServiceTable rows={items} onEdit={row => { setEditing(row); setError(""); setModal(true); }} onArchive={session.user.role === "admin" ? archiveService : null} />
               ) : (
               <IncidentTable rows={items} onStatus={advanceIncident} />
               )}
+              {meta && <div className="pagination"><button disabled={listPage <= 1} onClick={() => setListPage(p => p - 1)}>Previous</button><span>Page {listPage} of {Math.max(meta.totalPages, 1)}</span><button disabled={listPage >= meta.totalPages} onClick={() => setListPage(p => p + 1)}>Next</button></div>}
             </section>
           )}
           {error && page === "Overview" && (
@@ -407,15 +435,15 @@ export default function DeployTrackApp() {
             <header>
               <div>
                 <span className="overline">
-                  NEW {page.slice(0, -1).toUpperCase()}
+                  {editing ? "EDIT SERVICE" : `NEW ${page.slice(0, -1).toUpperCase()}`}
                 </span>
                 <h2>
-                  Record{" "}
+                  {editing ? "Edit service" : <>Record{" "}
                   {page === "Deployments"
                     ? "a deployment"
                     : page === "Services"
                       ? "a service"
-                      : "an incident"}
+                      : "an incident"}</>}
                 </h2>
               </div>
               <button onClick={() => setModal(false)}>×</button>
@@ -429,17 +457,20 @@ export default function DeployTrackApp() {
                     required
                     minLength="2"
                     maxLength="60"
+                    defaultValue={editing?.name || ""}
                     placeholder="e.g. Customer API"
                   />
                   <Field
                     label="Repository URL"
                     name="repoUrl"
                     type="url"
+                    defaultValue={editing?.repoUrl || ""}
                     placeholder="https://github.com/org/repo"
                   />
                   <Field
                     label="Description"
                     name="description"
+                    defaultValue={editing?.description || ""}
                     placeholder="What does this service do?"
                   />
                 </>
@@ -678,7 +709,12 @@ function DeployTable({ rows, onStatus }) {
             <span className={`env env-${row.environment}`}>
               {row.environment}
             </span>
-                <button className={`status status-${row.status}`} onClick={() => onStatus?.(row)} title="Advance deployment status">{row.status}</button>
+            {row.status === "pending" || row.status === "success" ? (
+              <select className={`status status-${row.status}`} aria-label={`Update version ${row.version} status`} value={row.status} onChange={e => onStatus?.(row, e.target.value)}>
+                <option value={row.status}>{row.status}</option>
+                {(row.status === "pending" ? ["success", "failed"] : ["rolled_back"]).map(status => <option key={status} value={status}>{status}</option>)}
+              </select>
+            ) : <span className={`status status-${row.status}`}>{row.status}</span>}
             <span className="date-cell">{when(row.createdAt)}</span>
           </div>
         ))
@@ -692,14 +728,14 @@ function DeployTable({ rows, onStatus }) {
     </div>
   );
 }
-function ServiceTable({ rows }) {
+function ServiceTable({ rows, onEdit, onArchive }) {
   return (
     <div className="data-table">
       <div className="table-head service-cols">
         <span>SERVICE</span>
         <span>TECH STACK</span>
         <span>STATUS</span>
-        <span>UPDATED</span>
+        <span>UPDATED / ACTIONS</span>
       </div>
       {rows.length ? (
         rows.map((row) => (
@@ -715,7 +751,12 @@ function ServiceTable({ rows }) {
             </div>
             <span>{row.techStack?.join(" · ") || "—"}</span>
             <span className={`status status-${row.status}`}>{row.status}</span>
-            <span className="date-cell">{when(row.updatedAt)}</span>
+            <span className="date-cell">{when(row.updatedAt)}
+              <span className="row-actions">
+                <button onClick={() => onEdit?.(row)}>Edit</button>
+                {onArchive && row.status === "active" && <button onClick={() => onArchive(row)}>Archive</button>}
+              </span>
+            </span>
           </div>
         ))
       ) : (
