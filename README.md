@@ -31,7 +31,7 @@ The four collections use references so deployment and incident histories can gro
 - MongoDB Community or MongoDB Atlas.
 
 ```bash
-git clone <your-public-repository-url>
+git clone https://github.com/sravan189/deploytrack.git
 cd deploytrack
 npm install
 ```
@@ -97,15 +97,7 @@ The interface uses a dark navigation rail, indigo release banner, metric cards a
 
 ## Code0 development log
 
-Code0 is required by the assessment. The work in this repository has not yet been performed through the Code0 extension; the table is a plan, not a claim. After using Code0, record the real prompt, output, independent check and outcome in each row.
-
-| Activity | Code0 contribution | Independent verification | Outcome |
-| --- | --- | --- | --- |
-| Auth and protected API review | Pending actual use | Trace registration, JWT issuance and protected route behavior | Pending |
-| Deployment lifecycle | Pending actual use | Check semver, duplicate key and allowed/blocked transitions | Pending |
-| Incident linking and resolution | Pending actual use | Try cross-service link and resolution without notes | Pending |
-| Dashboard aggregation | Pending actual use | Reconcile metrics with seeded records | Pending |
-| Debug/refactor pass | Pending actual use | Run build, lint and workflows; inspect the changes | Pending |
+CodeZero's Git Tree was used to inspect the release filter diff, service actions commit and published baseline. The Functions view could not trace the unindexed repository, and the earlier chat attempt lacked its configured CLI. See the [development log](docs/code0-log.md) for the actual contributions, independent checks and outcomes.
 
 ## Known limitations
 
@@ -119,7 +111,7 @@ Code0 is required by the assessment. The work in this repository has not yet bee
 
 1. Run tests, lint, build and manual HTTP workflow against your MongoDB.
 2. Capture real screenshots and complete the Code0 log after using Code0.
-3. Create your public GitHub repository, push the project, and add the actual URL/demo link here.
+3. Review the [public repository](https://github.com/sravan189/deploytrack) and add a working demo link once the host is configured.
 4. Rehearse the implementation decisions in your own words; the interview requires explaining every component.
 
 ## License
