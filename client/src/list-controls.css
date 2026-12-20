@@ -23,3 +23,8 @@
 .row-actions { display: flex; gap: 4px; margin-top: 4px; }
 .row-actions button { padding: 3px 6px; }
 .list-actions { flex-wrap: wrap; }
+.release-filters { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; padding: 0 0 14px; }
+.release-filters label { display: grid; gap: 4px; color: #686a7d; font-size: 12px; }
+.release-filters input, .release-filters select, .release-filters button {
+  border: 1px solid #e1e2ec; border-radius: 7px; padding: 7px; background: #fff; color: #464961;
+}

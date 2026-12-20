@@ -60,6 +60,9 @@ export default function DeployTrackApp() {
     [services, setServices] = useState([]),
     [query, setQuery] = useState(""),
     [filter, setFilter] = useState(""),
+    [releaseStatus, setReleaseStatus] = useState(""),
+    [from, setFrom] = useState(""),
+    [to, setTo] = useState(""),
     [listPage, setListPage] = useState(1),
     [meta, setMeta] = useState(null),
     [editing, setEditing] = useState(null),
@@ -86,7 +89,12 @@ export default function DeployTrackApp() {
           if (query.trim()) params.set("q", query.trim());
           if (filter) params.set("status", filter);
         }
-        if (page === "Deployments" && filter) params.set("environment", filter);
+        if (page === "Deployments") {
+          if (filter) params.set("environment", filter);
+          if (releaseStatus) params.set("status", releaseStatus);
+          if (from) params.set("from", from);
+          if (to) params.set("to", `${to}T23:59:59.999Z`);
+        }
         const list = await call(`/${page.toLowerCase()}?${params}`, token);
         setItems(list.data || []);
         setMeta(list.meta);
@@ -97,11 +105,14 @@ export default function DeployTrackApp() {
   };
   useEffect(() => {
     load();
-  }, [token, page, query, filter, listPage]);
+  }, [token, page, query, filter, listPage, releaseStatus, from, to]);
   function navigate(next) {
     setPage(next);
     setQuery("");
     setFilter("");
+    setReleaseStatus("");
+    setFrom("");
+    setTo("");
     setListPage(1);
     setItems([]);
     setMeta(null);
@@ -399,6 +410,15 @@ export default function DeployTrackApp() {
                   <button onClick={load}>Retry</button>
                 </div>
               )}
+              {page === "Deployments" && <div className="release-filters">
+                <label>Status <select value={releaseStatus} onChange={e => { setReleaseStatus(e.target.value); setListPage(1); }}>
+                  <option value="">All statuses</option>
+                  {["pending", "success", "failed", "rolled_back"].map(value => <option key={value} value={value}>{value}</option>)}
+                </select></label>
+                <label>From <input type="date" value={from} max={to || undefined} onChange={e => { setFrom(e.target.value); setListPage(1); }} /></label>
+                <label>To <input type="date" value={to} min={from || undefined} onChange={e => { setTo(e.target.value); setListPage(1); }} /></label>
+                {(releaseStatus || from || to) && <button onClick={() => { setReleaseStatus(""); setFrom(""); setTo(""); setListPage(1); }}>Clear</button>}
+              </div>}
             {page === "Deployments" ? (
               <DeployTable rows={items} onStatus={advanceDeployment} />
               ) : page === "Services" ? (
