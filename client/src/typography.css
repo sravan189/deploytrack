@@ -5,6 +5,7 @@
   text-rendering: optimizeLegibility;
   font-weight: 400;
   color: #202438;
+  --manrope: "IBM Plex Sans", Arial, sans-serif;
 }
 
 body,
@@ -27,7 +28,14 @@ body {
 .auth-card h1,
 .auth-side h2,
 .dialog > header h2 {
+  font-family: "IBM Plex Sans", Arial, sans-serif;
   letter-spacing: -0.035em;
+}
+
+.brand {
+  font-family: "IBM Plex Sans", Arial, sans-serif;
+  font-size: 18px;
+  font-weight: 700;
 }
 
 .workspace-chip b,

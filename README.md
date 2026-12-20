@@ -16,7 +16,7 @@ DeployTrack helps small engineering teams keep service releases and incidents co
 ## Technology stack
 
 - **Frontend:** React 18, Vite 6, Lucide icons, responsive CSS.
-- **Backend:** Node.js 22, Express 4, Mongoose 8, Zod, JWT and bcryptjs.
+- **Backend:** Node.js 22, Express 4, Mongoose 9, Zod 4, JWT and bcryptjs.
 - **Database:** MongoDB Atlas (MongoDB 8 cluster).
 - **Hosting and automation:** Render web service and GitHub Actions (lint, tests and production build).
 
@@ -90,7 +90,7 @@ Success responses use `{ success: true, data, meta? }`. Errors use `{ success: f
 
 ## Testing and debugging
 
-`npm test` runs 25 Node test-runner checks: health and auth responses, route validation, service and deployment permissions, archived-service and duplicate-release guards, incident linkage, Mongoose schema rules, and lifecycle transitions. Eight tests exercise Express routes through Supertest with model methods stubbed, so they verify HTTP behavior without MongoDB; they are not database integration tests. `npm run lint` and `npm run build` pass locally. The complete manual checklist and its current status are in [`docs/test-report.md`](docs/test-report.md). The full register-to-incident workflow has not been verified end to end against a live database. Use [`docs/api.http`](docs/api.http) for repeatable manual HTTP checks.
+`npm test` runs 27 Node test-runner checks. Eight Supertest route tests use controlled model stubs for permission and validation cases. Two additional Supertest workflows use MongoDB Memory Server (MongoDB 7.0.14) to verify registration, authentication, case-insensitive service uniqueness, release creation and duplicate protection, deployment transitions, incident resolution, dashboard aggregation, and role checks against a real disposable MongoDB process. The first run downloads the MongoDB test binary. The full manual browser checklist remains separate in [`docs/test-report.md`](docs/test-report.md). `npm run lint` and `npm run build` pass locally. Use [`docs/api.http`](docs/api.http) for repeatable manual HTTP checks.
 
 ## Hosting
 
@@ -102,9 +102,9 @@ The included `render.yaml` describes the single Node web service that builds the
 
 ## Screenshots and demo
 
-The deployed dashboard uses a dark navigation rail, release overview, metrics and recent activity. The supplied recording shows Frigga's CodeZero account sign-in page; it is an account onboarding reference, not a DeployTrack screen. The live app and its health endpoint are linked above. A live dashboard screenshot is included below; no demo video is included yet.
+The image below is a 1440-pixel-wide screenshot of the updated sign-in screen from the local production build. The live app and API health endpoint are linked above. No demo video is included yet.
 
-![DeployTrack live dashboard](docs/screenshots/live-dashboard.jpg)
+![DeployTrack sign-in screen preview](docs/screenshots/sign-in-preview.png)
 
 ## AI development experience (Code0)
 
@@ -121,7 +121,7 @@ I used Code0's Git Tree to inspect the release-filter changes, service-action ch
 - No refresh-token rotation or httpOnly cookie; the demo stores a one-day JWT in localStorage.
 - UI role controls are not complete; backend authorization is authoritative.
 - No deployment webhook integration for release records, email notifications, tenant isolation, file uploads or live sockets. GitHub Actions runs lint, tests and the build; Render deploys from GitHub.
-- MongoDB-backed API integration tests, React component tests and a full browser workflow remain unverified; see the manual test report. Seed users are for local demo only.
+- React component tests and the full manual browser workflow remain unverified; MongoDB-backed API workflows run with MongoDB Memory Server. Seed users are for local demo only.
 - Atlas currently accepts connections from any IP; replace this with a narrower Render egress range if the hosting plan provides fixed outbound addresses.
 
 ## Submission checklist

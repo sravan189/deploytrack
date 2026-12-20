@@ -2,9 +2,13 @@
 
 ## Automated checks run locally
 
-On 2026-12-20, `npm test` passed 25 Node tests, `npm run lint` passed for the client and server, and `npm run build` produced the production client bundle. A local smoke check sent a request through Vite's `/api` proxy to a temporary HTTP upstream on port 5000 and received the expected response.
+On 2026-12-20, `npm test` passed 27 Node tests, `npm run lint` passed for the client and server, and `npm run build` produced the production client bundle. `npm audit --audit-level=high` reported zero vulnerabilities. A local smoke check sent a request through Vite's `/api` proxy to a temporary HTTP upstream on port 5000 and received the expected response.
 
-The eight Supertest route checks call the Express application with controlled Mongoose model stubs. They cover invalid service input and pagination, admin-only service archival, archived-service and duplicate-deployment guards, invalid deployment transitions, incident/service link validation, and engineer delete permissions. They do not verify MongoDB persistence.
+A headless Chrome screenshot of the local production sign-in page at 1440 by 960 pixels was inspected. It shows the IBM Plex Sans heading styles and no Northstar sample branding. The live Render page and responsive browser sizes were not available for inspection from this session.
+
+Eight Supertest route checks call the Express application with controlled Mongoose model stubs. They cover invalid service input and pagination, admin-only service archival, archived-service and duplicate-deployment guards, invalid deployment transitions, incident/service link validation, and engineer delete permissions.
+
+Two more Supertest workflows run against MongoDB Memory Server 7.0.14. They verify user registration and login failure, authenticated identity, case-insensitive service uniqueness and search, invalid and duplicate releases, success/rollback status transitions, incident resolution notes, dashboard aggregation, and admin/engineer archive permissions. These tests write and read records in a disposable MongoDB process; they do not touch Atlas or the public deployment. The MongoDB binary is downloaded on the first test run if it is not cached.
 
 ## Manual workflow status
 
@@ -12,20 +16,20 @@ These checks still need to be run in a browser with a connected MongoDB database
 
 | Scenario | Expected result | Status |
 | --- | --- | --- |
-| Register with an existing email | Conflict response and visible form error | Not run |
-| Sign in with a wrong password | Generic authentication error | Not run |
+| Register with an existing email | Conflict response and visible form error | MongoDB-backed API response tested; browser form not run |
+| Sign in with a wrong password | Generic authentication error | MongoDB-backed API response tested; browser form not run |
 | Open a protected page signed out | Redirect to sign in | Not run |
 | Create a service with a one-character name | Validation error; no record saved | Automated route validation; DB result not run |
-| Create duplicate service names with different casing | Second request rejected | Not run |
-| Record an invalid deployment version | Validation error | Automated model/route rules; browser not run |
-| Record the same service/version/environment twice | Conflict response | Automated route guard; DB uniqueness not run |
-| Move deployment pending to success, then rollback | Allowed transitions and finish time | Transition rule tested; browser/DB not run |
-| Move failed deployment back to success | Rejected | Automated route test passed |
-| Deploy to an archived service | Conflict response | Automated route test passed |
-| Resolve incident without notes | Validation error | Model validation tested; browser not run |
+| Create duplicate service names with different casing | Second request rejected | MongoDB-backed API test passed |
+| Record an invalid deployment version | Validation error | MongoDB-backed API response tested; browser not run |
+| Record the same service/version/environment twice | Conflict response | MongoDB-backed API test passed |
+| Move deployment pending to success, then rollback | Allowed transitions and finish time | MongoDB-backed API test passed |
+| Move failed deployment back to success | Rejected | Stubbed route test passed |
+| Deploy to an archived service | Conflict response | MongoDB-backed API test passed |
+| Resolve incident without notes | Validation error | MongoDB-backed API test passed |
 | Link incident to another service's deployment | Rejected | Automated route test passed |
 | Delete an incident as an engineer | Forbidden response | Automated route test passed |
-| Open dashboard with an empty database | Zero values and empty states | Not run |
+| Open dashboard with an empty database | Zero values and empty states | Not run; populated dashboard aggregation tested |
 | Request a malformed MongoDB ID | Client error, not server error | Not run |
 | Stop MongoDB and call the API | Clean unavailable response | Health endpoint behavior tested with disconnected Mongoose; shutdown scenario not run |
 | Use an expired or tampered token | Unauthorized response and session cleared | Invalid token response tested; browser logout not run |
