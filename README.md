@@ -45,7 +45,7 @@ cd deploytrack
 npm install
 ```
 
-Copy `.env.example` to `server/.env`. Configure `MONGODB_URI`, `JWT_SECRET` (at least 32 characters), and `CLIENT_ORIGIN`.
+Copy `server/.env.example` to `server/.env` and configure `MONGODB_URI`, `JWT_SECRET` (at least 32 characters), and `CLIENT_ORIGIN`. The client uses `client/.env.example`; its default `/api` URL is proxied by Vite to the local Express server on port 5000.
 
 ```bash
 npm run dev       # API and client
@@ -90,7 +90,7 @@ Success responses use `{ success: true, data, meta? }`. Errors use `{ success: f
 
 ## Testing and debugging
 
-`npm test` currently runs 16 Node test-runner checks: public health behavior, protected-route and auth validation, shared 404/error envelopes, Mongoose schema validation and indexes, plus deployment and incident transition rules. These tests run without a live database. `npm run lint` and `npm run build` also pass locally. The public Render health endpoint and app pages were smoke-checked after deployment. Database-backed CRUD/API integration tests, browser workflow tests, and React component tests are still missing; the full register-to-incident workflow has not been independently verified end to end. Use [`docs/api.http`](docs/api.http) for repeatable manual HTTP checks.
+`npm test` runs 25 Node test-runner checks: health and auth responses, route validation, service and deployment permissions, archived-service and duplicate-release guards, incident linkage, Mongoose schema rules, and lifecycle transitions. Eight tests exercise Express routes through Supertest with model methods stubbed, so they verify HTTP behavior without MongoDB; they are not database integration tests. `npm run lint` and `npm run build` pass locally. The complete manual checklist and its current status are in [`docs/test-report.md`](docs/test-report.md). The full register-to-incident workflow has not been verified end to end against a live database. Use [`docs/api.http`](docs/api.http) for repeatable manual HTTP checks.
 
 ## Hosting
 
@@ -121,7 +121,7 @@ I used Code0's Git Tree to inspect the release-filter changes, service-action ch
 - No refresh-token rotation or httpOnly cookie; the demo stores a one-day JWT in localStorage.
 - UI role controls are not complete; backend authorization is authoritative.
 - No deployment webhook integration for release records, email notifications, tenant isolation, file uploads or live sockets. GitHub Actions runs lint, tests and the build; Render deploys from GitHub.
-- Automated API integration and React component tests are still needed. Seed users are for local demo only.
+- MongoDB-backed API integration tests, React component tests and a full browser workflow remain unverified; see the manual test report. Seed users are for local demo only.
 - Atlas currently accepts connections from any IP; replace this with a narrower Render egress range if the hosting plan provides fixed outbound addresses.
 
 ## Submission checklist
