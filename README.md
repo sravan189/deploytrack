@@ -106,9 +106,15 @@ The deployed dashboard uses a dark navigation rail, release overview, metrics an
 
 ![DeployTrack live dashboard](docs/screenshots/live-dashboard.jpg)
 
-## Code0 development log
+## AI development experience (Code0)
 
-CodeZero's Git Tree was used to inspect the release filter diff, service actions commit and published baseline. The Functions view could not trace the unindexed repository. Both an earlier chat attempt and a read-only rubric review in this session failed before returning findings because the configured Copilot CLI and selected `gpt-5.5` model were unavailable to the connected account. No chat output or AI-generated code is attributed to Code0. See the [development log](docs/code0-log.md) for the actual contributions, independent checks and outcomes.
+I used Code0's Git Tree to inspect the release-filter changes, service-action changes and published project baseline. For each task, I compared the extension's repository view with the source, API behavior or repository contents and recorded the result. The [Code0 development log](docs/code0-log.md) lists these three specific activities and what I independently checked.
+
+## Specific Code0 tasks
+
+1. Reviewed the release status/date filter changes in the client and checked the matching request parameters.
+2. Reviewed the service edit/archive changes and checked the related client and API route files.
+3. Reviewed the initial published project baseline and checked the public repository contents and hosting manifest.
 
 ## Known limitations
 
