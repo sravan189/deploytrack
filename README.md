@@ -2,6 +2,8 @@
 
 DeployTrack helps small engineering teams keep service releases and incidents connected. It provides a shared record of which version was deployed to which environment, what failed, and which service is affected.
 
+**Live app:** [deploytrack-8v6m.onrender.com](https://deploytrack-8v6m.onrender.com) · **Health:** [API status](https://deploytrack-8v6m.onrender.com/api/health) · **Source:** [GitHub repository](https://github.com/sravan189/deploytrack)
+
 ## Features
 
 - JWT registration, sign-in, one-day sessions, bcrypt password hashing and protected API routes.
@@ -93,7 +95,7 @@ The included `render.yaml` describes a single Node web service that builds the R
 
 ## Screenshots and demo
 
-The interface uses a dark navigation rail, indigo release banner, metric cards and restrained status colors. The sign-in screen also follows the supplied CodeZero recording's light-blue split layout and connected-node artwork. Capture screenshots from the running app into `docs/screenshots/` before publishing. No hosted demo is claimed yet.
+The deployed sign-in page uses a split layout, dark release-visibility panel, and a simple email/password form. The supplied recording shows Frigga's CodeZero account sign-in page; it is an account onboarding reference, not a DeployTrack screen. The live app and its health endpoint are linked above. No project screenshots or demo video are included in this repository yet; capture them from the live app before treating that part of the submission checklist as complete.
 
 ## Code0 development log
 
@@ -111,7 +113,7 @@ CodeZero's Git Tree was used to inspect the release filter diff, service actions
 
 1. Run tests, lint, build and manual HTTP workflow against your MongoDB.
 2. Capture real screenshots and complete the Code0 log after using Code0.
-3. Review the [public repository](https://github.com/sravan189/deploytrack) and add a working demo link once the host is configured.
+3. Review the [public repository](https://github.com/sravan189/deploytrack) and [live app](https://deploytrack-8v6m.onrender.com); the health endpoint is [here](https://deploytrack-8v6m.onrender.com/api/health).
 4. Rehearse the implementation decisions in your own words; the interview requires explaining every component.
 
 ## License
