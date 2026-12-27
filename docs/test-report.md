@@ -8,7 +8,9 @@
 - `git diff --check`: passed before publication.
 - The local demo uses a fresh, disposable MongoDB Memory Server and seeded service, release, incident, and change-review records.
 - A 14-scene local browser demonstration was recorded. Desktop and 390 px mobile layouts were reviewed. The mobile sidebar label clipping found in the first pass was corrected before the final recording.
-- The public Render service was verified to serve the old JavaScript bundle with the Northstar label after the `c3eff53` source push. The new source is not live until the served bundle changes. The Render manifest now explicitly tracks `main`, and a local deploy-hook helper is available if service auto-deploy is inactive.
+- GitHub Actions CI passed for commit `d9b9880` on `main`.
+- After the Render manual deploy, the public `/api/health` endpoint returned HTTP 200 with MongoDB connected. The served frontend bundle was checked and no longer contains the Northstar or Acme labels.
+- The hosted release, change-review, and incident workflows were not exercised with writes against the production database. Their persistence and authorization workflows are covered by the automated MongoDB Memory Server suite.
 
 ## Coverage
 
