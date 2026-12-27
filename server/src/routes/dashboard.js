@@ -3,6 +3,7 @@ import { z } from 'zod';
 import Service from '../models/Service.js';
 import Deployment from '../models/Deployment.js';
 import Incident from '../models/Incident.js';
+import ChangeRequest from '../models/ChangeRequest.js';
 import { asyncHandler } from '../middleware/asyncHandler.js';
 
 const router = Router();
@@ -12,11 +13,12 @@ const severities = ['low', 'medium', 'high', 'critical'];
 router.get('/summary', asyncHandler(async (req, res) => {
   const { days } = z.object({ days: z.coerce.number().int().refine(value => [7, 30, 90].includes(value), 'Days must be 7, 30 or 90.').default(30) }).parse(req.query);
   const periodStart = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
-  const [services, allDeployments, periodDeployments, openIncidents, outcomes, byEnvironment, bySeverity, recentDeployments, dailyRows, incidentPreview, activeServices, resolutionStats] = await Promise.all([
+  const [services, allDeployments, periodDeployments, openIncidents, pendingReviews, outcomes, byEnvironment, bySeverity, recentDeployments, dailyRows, incidentPreview, activeServices, resolutionStats, upcomingChanges] = await Promise.all([
     Service.countDocuments({ status: 'active' }),
     Deployment.countDocuments(),
     Deployment.countDocuments({ createdAt: { $gte: periodStart } }),
     Incident.countDocuments({ status: { $ne: 'resolved' } }),
+    ChangeRequest.countDocuments({ status: 'in_review' }),
     Deployment.aggregate([
       { $match: { createdAt: { $gte: periodStart }, status: { $in: ['success', 'failed', 'rolled_back'] } } },
       { $group: { _id: '$status', count: { $sum: 1 } } },
@@ -37,6 +39,7 @@ router.get('/summary', asyncHandler(async (req, res) => {
       { $match: { status: 'resolved', resolvedAt: { $gte: periodStart } } },
       { $group: { _id: null, hours: { $avg: { $divide: [{ $subtract: ['$resolvedAt', '$createdAt'] }, 3_600_000] } } } },
     ]),
+    ChangeRequest.find({ status: { $in: ['in_review', 'approved'] }, plannedFor: { $gte: new Date(Date.now() - 24 * 60 * 60 * 1000) } }).populate('service', 'name').populate('proposedBy', 'name').sort({ plannedFor: 1 }).limit(5).lean(),
   ]);
 
   const productionReleases = activeServices.length
@@ -68,7 +71,7 @@ router.get('/summary', asyncHandler(async (req, res) => {
     success: true,
     data: {
       periodDays: days,
-      totals: { services, deployments: allDeployments, openIncidents },
+      totals: { services, deployments: allDeployments, openIncidents, pendingReviews },
       periodDeployments,
       changeFailureRate: completedChanges ? Number((failedChanges / completedChanges * 100).toFixed(1)) : 0,
       deploymentSuccessRate: completedChanges ? Number(((outcomeCounts.success || 0) / completedChanges * 100).toFixed(1)) : 0,
@@ -79,6 +82,7 @@ router.get('/summary', asyncHandler(async (req, res) => {
       recentDeployments,
       incidentPreview,
       productionServices,
+      upcomingChanges,
     },
   });
 }));

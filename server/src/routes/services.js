@@ -6,7 +6,7 @@ import { asyncHandler } from '../middleware/asyncHandler.js';
 import { requireRole } from '../middleware/auth.js';
 
 const router = Router();
-const input = z.object({ name: z.string().trim().min(2).max(60), description: z.string().max(500).optional(), repoUrl: z.union([z.literal(''), z.string().url().max(300)]).optional(), techStack: z.array(z.string().trim().min(1).max(30)).max(12).optional() }).strict();
+const input = z.object({ name: z.string().trim().min(2).max(60), description: z.string().max(500).optional(), repoUrl: z.union([z.literal(''), z.string().url().max(300)]).optional(), ownerTeam: z.string().trim().max(60).optional(), criticality: z.enum(['tier1', 'tier2', 'tier3']).optional(), availabilityTarget: z.coerce.number().min(99).max(99.999).optional(), techStack: z.array(z.string().trim().min(1).max(30)).max(12).optional() }).strict();
 const list = z.object({ q: z.string().max(100).optional(), status: z.enum(['active', 'archived']).optional(), page: z.coerce.number().int().min(1).default(1), limit: z.coerce.number().int().min(1).max(50).default(10) });
 router.get('/', asyncHandler(async (req, res) => {
   const q = list.parse(req.query); const filter = { status: q.status || 'active' };

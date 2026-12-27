@@ -6,6 +6,7 @@ const directory = path.dirname(fileURLToPath(import.meta.url));
 const output = path.resolve(directory, '../docs/media/deploytrack-demo.webm');
 const preview = path.resolve(directory, '../docs/screenshots/command-center.png');
 const mobilePreview = path.resolve(directory, '../docs/screenshots/command-center-mobile.png');
+const changePreview = path.resolve(directory, '../docs/screenshots/change-control.png');
 const targets = await fetch('http://127.0.0.1:9223/json/list').then((response) => response.json());
 const target = targets.find((item) => item.type === 'page');
 if (!target) throw new Error('No Chrome page is available on the local DevTools port 9223.');
@@ -77,46 +78,64 @@ if (await evaluate('document.querySelector("input[name=email]") !== null')) {
 }
 await waitFor('document.querySelector(".command-center") !== null');
 await pause(1100);
-await capture('Command center', 'One operational view of delivery pace, service posture, and incidents.');
+await capture('Command center', 'A review backlog, service posture, release outcomes, and incident response in one view.');
 
 await evaluate(`(${setValue.toString()})('input[aria-label="Search services, releases, and incidents"]', 'Payment'); document.querySelector('input[aria-label="Search services, releases, and incidents"]').focus()`);
 await waitFor('document.querySelectorAll(".global-search-results button").length > 0');
-await capture('Global search', 'Find service names, release versions, commit SHAs, and incident titles with Ctrl+K.');
+await capture('Global search', 'Find services, release versions, commits, incidents, and proposed changes with Ctrl+K.');
 await evaluate('document.querySelector(".global-search-results button").click()');
 await waitFor('document.querySelector(".records-surface") !== null');
-await capture('Search result', 'Open a matching service directly in the filtered catalog.');
+await capture('Service search', 'Open an operating record directly from global search.');
 
 await evaluate(`(${clickNavigation.toString()})('Services')`);
 await waitFor('document.querySelector(".records-surface") !== null');
-await capture('Service catalog', 'Ownership, technology stack, and production posture stay together.');
+await capture('Service catalog', 'Keep repository and technology context beside the systems under change.');
+
+await evaluate(`(${clickNavigation.toString()})('Change control')`);
+await waitFor('document.querySelectorAll(".change-list-item").length > 0');
+await waitFor('document.querySelector(".risk-assessment") !== null');
+await capture('Change review', 'The review queue brings the scheduled window, impact, owner, and risk into focus.');
+await capture('Risk assessment', 'Risk is calculated from the production target, change type, validation evidence, and service history.');
+await evaluate(`document.querySelector('.change-page-heading .button').click()`);
+await waitFor('document.querySelector(".change-form-dialog") !== null');
+await evaluate(`(${setValue.toString()})('input[name=title]', 'Rotate the public signing key'); (${setValue.toString()})('select[name=service]', [...document.querySelectorAll('.change-form-dialog select[name=service] option')].find(option => option.textContent === 'Identity Platform').value); (${setValue.toString()})('select[name=environment]', 'production'); (${setValue.toString()})('select[name=category]', 'security'); (${setValue.toString()})('select[name=impact]', 'high'); (${setValue.toString()})('textarea[name=summary]', 'Replace the public signing key, validate token acceptance, and maintain a rollback window for active sessions.'); (${setValue.toString()})('textarea[name=rollbackPlan]', 'Restore the previous key, return traffic to the last stable release, and verify the authentication failure rate returns to baseline.');`);
+await evaluate(`for (const item of document.querySelectorAll('.controls-fieldset input')) { item.checked = true; item.dispatchEvent(new Event('change', { bubbles: true })); }`);
+await capture('Change proposal', 'Scope, release controls, and a verified recovery path are recorded before submission.');
+await evaluate("document.querySelector('.change-form-dialog .icon-button').click()");
+await waitFor('document.querySelector(".change-form-dialog") === null');
+await evaluate(`(${setValue.toString()})('.decision-panel textarea', 'Risk drivers, validation evidence, and rollback path reviewed.'); document.querySelector('.decision-panel .button-primary').click()`);
+await waitFor('document.querySelector(".change-notice") !== null');
+await evaluate(`(${setValue.toString()})('.change-filters select', 'approved')`);
+await waitFor('document.querySelector(".change-list-item") !== null && document.querySelector(".change-detail")?.textContent.includes("Reviewer note")');
+await capture('Approval record', 'An independent decision and reviewer rationale stay attached to the proposal.');
 
 await evaluate(`(${clickNavigation.toString()})('Deployments')`);
 await waitFor('document.querySelector(".records-surface") !== null');
-await capture('Release register', 'Filter and review versioned changes by environment and status.');
+await capture('Release register', 'Review versioned changes across development, staging, and production.');
 await evaluate(`[...document.querySelectorAll('.records-actions button')].find((button) => button.textContent.includes('New release')).click()`);
 await waitFor('document.querySelector(".dialog") !== null');
 await evaluate(`(${setValue.toString()})('input[name=version]', '2.5.1'); (${setValue.toString()})('select[name=service]', [...document.querySelectorAll('select[name=service] option')].find((option) => option.textContent === 'API Gateway').value); (${setValue.toString()})('input[name=commitSha]', 'a8c4d21'); (${setValue.toString()})('select[name=environment]', 'staging'); (${setValue.toString()})('textarea[name=notes]', 'Timeout budget updated and smoke checks passed.')`);
-await capture('Release provenance', 'Record the version, target environment, commit, and verification notes.');
+await capture('Release record', 'Record the version, target environment, commit, and verification notes.');
 await evaluate('document.querySelector(".dialog form").requestSubmit()');
 await waitFor('document.querySelector(".dialog") === null');
 
 await evaluate(`(${clickNavigation.toString()})('Incidents')`);
 await waitFor('document.querySelector(".records-surface") !== null');
-await capture('Incident response', 'Triage the queue by status and severity, then connect an incident to its release.');
+await capture('Incident response', 'Triage severity and connect the response to the service and release involved.');
 await evaluate(`[...document.querySelectorAll('.records-actions button')].find((button) => button.textContent.includes('New incident')).click()`);
 await waitFor('document.querySelector(".dialog") !== null');
 await evaluate(`(${setValue.toString()})('select[name=service]', [...document.querySelectorAll('select[name=service] option')].find((option) => option.textContent === 'API Gateway').value); (${setValue.toString()})('select[name=relatedDeployment]', [...document.querySelectorAll('select[name=relatedDeployment] option')].find((option) => option.textContent.includes('2.5.1')).value); (${setValue.toString()})('input[name=title]', 'Staging checkout latency'); (${setValue.toString()})('select[name=severity]', 'high'); (${setValue.toString()})('textarea[name=description]', 'Checkout requests exceeded the service latency objective after the latest release.')`);
-await capture('Linked incident', 'Capture service impact with a direct link to the release under investigation.');
+await capture('Linked incident', 'Capture customer impact with a direct link to the release under investigation.');
 await evaluate('document.querySelector(".dialog form").requestSubmit()');
 await waitFor('document.querySelector(".dialog") === null');
 
-await evaluate(`(${clickNavigation.toString()})('Change log')`);
+await evaluate(`(${clickNavigation.toString()})('Operations history')`);
 await waitFor('document.querySelectorAll(".change-log-row").length >= 2');
-await capture('Change log', 'Release and incident records are reviewed together with their current status.');
+await capture('Operational history', 'Review release and incident records together with their current status.');
 
 await evaluate(`(${clickNavigation.toString()})('Command center')`);
 await waitFor('document.querySelector(".command-center") !== null');
-await capture('Operational summary', 'The metrics and panels refresh from the saved records.');
+await capture('Operating view', 'The command center reflects saved review, release, and incident records.');
 
 const payload = JSON.stringify(frames);
 const recorder = `async (frames) => {
@@ -166,6 +185,8 @@ const result = await evaluate(`(${recorder})(${payload})`);
 await fs.mkdir(path.dirname(output), { recursive: true });
 await fs.writeFile(output, Buffer.from(result, 'base64'));
 await fs.writeFile(preview, Buffer.from(frames[0].image, 'base64'));
+const changeFrame = frames.find(frame => frame.title === 'Risk assessment');
+if (changeFrame) await fs.writeFile(changePreview, Buffer.from(changeFrame.image, 'base64'));
 await command('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
 await pause(500);
 const mobileShot = await command('Page.captureScreenshot', { format: 'png', fromSurface: true, captureBeyondViewport: false });

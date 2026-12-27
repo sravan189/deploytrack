@@ -2,21 +2,20 @@
 
 ## Verification · 2026-12-27
 
-- `npm.cmd test`: passed, 27 tests, including MongoDB Memory Server workflows for authentication, search, releases, incidents and dashboard aggregation.
-- `npm.cmd run lint`: passed for the client and server.
-- `npm.cmd run build`: passed; Vite produced the production client bundle.
-- `git diff --check`: passed.
-- Ran the seeded app locally and recorded a 10-scene browser walkthrough. Reviewed the desktop and 390 px mobile command center. The app uses a disposable in-memory MongoDB for this demo.
-- The live Render API health endpoint was previously confirmed healthy. Render continued serving the previous UI bundle after an earlier GitHub push; the redesigned bundle still needs a fresh Render deployment before the live product can be confirmed.
+- `npm.cmd test`: passed, 27 tests. MongoDB Memory Server workflows cover registration, authentication, releases, incidents, change risk scoring, required controls, submission, reviewer authorization, self-approval prevention, and dashboard aggregates.
+- `npm.cmd run lint`: passed for the server and client.
+- `npm.cmd run build`: passed; Vite produced the release-governance production bundle.
+- `git diff --check`: passed before publication.
+- The local demo uses a fresh, disposable MongoDB Memory Server and seeded service, release, incident, and change-review records.
+- A 14-scene local browser demonstration was recorded. Desktop and 390 px mobile layouts were reviewed. The mobile sidebar label clipping found in the first pass was corrected before the final recording.
+- The public Render service was verified to serve a JavaScript bundle last modified on 2026-12-20 after the previous auto-deploy trigger. The new source has not been confirmed live; deployment requires a Render manual deploy unless its auto-deploy begins serving the latest commit.
 
-## Tested behavior
+## Coverage
 
-Supertest route checks cover validation, pagination, admin-only archival, archived-service and duplicate-release guards, invalid deployment transitions, incident/service link validation, and engineer permissions. MongoDB Memory Server workflows exercise registration and login, case-insensitive service uniqueness and search, release creation and transitions, incident resolution, dashboard aggregates and role checks against a disposable database.
+Eight Supertest route checks use controlled model stubs for service validation, pagination, permissions, duplicate guards, and invalid lifecycle transitions. MongoDB-backed workflows use a disposable MongoDB 7.0.14 process to verify persistence and integration across authentication, search, services, deployments, incidents, change proposals, risk calculation, reviewer decisions, and dashboard response fields.
 
-The recorded browser walkthrough covers sign-in, command-center metrics, global search, service catalog, release register and creation, incident queue and linked incident creation, and the change log. Responsive review covered the desktop layout and 390 px wide mobile view. Other browsers and the hosted deployment were not reviewed.
+The browser recording walks through command center, global search, service catalog, change review queue and risk drivers, change form, approval rationale, release register and creation, incident queue and linked incident creation, operational history, and refreshed metrics. Responsive review covered desktop and 390 px mobile. Other browsers and the hosted Atlas database were not used for the manual workflow.
 
-## Scope and limitations
+## Limits
 
-Dashboard measures derive from records currently stored in the database. The change log combines release and incident records and is not an immutable audit trail. The demo database is temporary and resets when its process exits. React component tests, cross-browser review, and a full workflow against the hosted Atlas database have not been run.
-
-The app does not include refresh-token rotation, tenant isolation, deployment webhooks, email notifications, file uploads or live sockets. Backend authorization remains authoritative for role-sensitive actions.
+The in-app change history is append-only through these API routes, but it is not cryptographically immutable or a certified compliance audit trail. Risk is a deterministic assessment from the proposal and stored deployment outcomes; it does not ingest live telemetry. This assessment app has no tenant isolation, configurable reviewer policy, SSO, refresh-token rotation, deployment webhooks, notifications, file uploads, or real-time collaboration. Backend authorization is authoritative.

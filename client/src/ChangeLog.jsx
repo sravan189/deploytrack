@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { AlertTriangle, ArrowUpRight, CircleCheck, GitCommitHorizontal, Rocket } from "lucide-react";
+import { AlertTriangle, ArrowUpRight, CircleCheck, GitCommitHorizontal, ShieldCheck } from "lucide-react";
 
 const when = (value) => new Date(value).toLocaleString([], {
   month: "short",
@@ -15,15 +15,15 @@ export default function ChangeLog({ rows }) {
   return (
     <section className="records-surface change-log-surface">
       <header className="records-heading">
-        <div><span className="eyebrow">RELEASES AND INCIDENT REPORTS</span><h2>Change log</h2><p>Recent delivery and response records from across your services.</p></div>
-        <div className="activity-filter" role="group" aria-label="Filter change log">
-          {[{ id: "all", label: "All activity" }, { id: "deployment", label: "Releases" }, { id: "incident", label: "Incidents" }].map((option) => <button key={option.id} className={kind === option.id ? "selected" : ""} onClick={() => setKind(option.id)}>{option.label}</button>)}
+        <div><span className="eyebrow">RECORDED ENGINEERING ACTIVITY</span><h2>Operations history</h2><p>Release outcomes, change decisions, and incidents across your services.</p></div>
+        <div className="activity-filter" role="group" aria-label="Filter operations history">
+          {[{ id: "all", label: "All activity" }, { id: "change", label: "Change reviews" }, { id: "deployment", label: "Releases" }, { id: "incident", label: "Incidents" }].map((option) => <button key={option.id} className={kind === option.id ? "selected" : ""} onClick={() => setKind(option.id)}>{option.label}</button>)}
         </div>
       </header>
       {filtered.length ? (
         <div className="change-log-list">
           {filtered.map((row) => {
-            const Icon = row.kind === "deployment" ? GitCommitHorizontal : AlertTriangle;
+            const Icon = row.kind === "deployment" ? GitCommitHorizontal : row.kind === "change" ? ShieldCheck : AlertTriangle;
             return <article className="change-log-row" key={row.id}>
               <span className={`change-kind-icon ${row.kind}`}><Icon size={17} /></span>
               <div className="change-summary"><b>{row.title}</b><span>{row.subject}{row.environment ? ` · ${row.environment}` : ""}</span></div>
@@ -37,7 +37,7 @@ export default function ChangeLog({ rows }) {
       ) : (
         <div className="change-log-empty"><span><CircleCheck size={21} /></span><h3>No activity to show</h3><p>Release and incident records will appear here as your team works.</p></div>
       )}
-      <footer className="change-log-footnote"><Rocket size={15} /> This log reflects created records. Lifecycle changes are shown by their current status.</footer>
+      <footer className="change-log-footnote"><ShieldCheck size={15} /> Change decisions include their recorded reviewer events. Release and incident rows show the current record status.</footer>
     </section>
   );
 }

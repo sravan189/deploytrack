@@ -5,20 +5,9 @@ import Deployment from '../models/Deployment.js';
 import Service from '../models/Service.js';
 import { asyncHandler } from '../middleware/asyncHandler.js';
 import { canTransitionDeployment } from '../utils/transitions.js';
-import { draftReleaseNotes } from '../services/gemini.js';
 
 const router = Router();
 const create = z.object({ service: z.string().regex(/^[a-f\d]{24}$/i), version: z.string().regex(/^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/), environment: z.enum(['dev', 'staging', 'production']), commitSha: z.string().regex(/^[a-f\d]{7,40}$/i).optional(), notes: z.string().max(1000).optional() }).strict();
-router.post('/draft-notes', asyncHandler(async (req, res) => {
-  const input = z.object({ version: z.string().max(40), environment: z.enum(['dev', 'staging', 'production']), notes: z.string().trim().min(1).max(1000) }).strict().parse(req.body);
-  if (!process.env.GEMINI_API_KEY) return res.status(503).json({ success: false, error: { code: 'UNAVAILABLE', message: 'Gemini is not configured on the server.' } });
-  try {
-    const notes = await draftReleaseNotes(input);
-    return res.json({ success: true, data: { notes } });
-  } catch {
-    return res.status(502).json({ success: false, error: { code: 'PROVIDER_ERROR', message: 'Gemini could not generate a draft. Try again later.' } });
-  }
-}));
 router.get('/', asyncHandler(async (req, res) => {
   const query = z.object({ service: z.string().regex(/^[a-f\d]{24}$/i).optional(), environment: z.enum(['dev', 'staging', 'production']).optional(), status: z.enum(['pending', 'success', 'failed', 'rolled_back']).optional(), from: z.coerce.date().optional(), to: z.coerce.date().optional(), page: z.coerce.number().int().min(1).default(1), limit: z.coerce.number().int().min(1).max(50).default(10) }).refine(q => !q.from || !q.to || q.from <= q.to, 'From must be before or equal to to.').parse(req.query);
   const filter = Object.fromEntries(Object.entries(query).filter(([key, value]) => ['service', 'environment', 'status'].includes(key) && value));

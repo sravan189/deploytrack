@@ -1,47 +1,42 @@
 # DeployTrack
 
-DeployTrack is a release and incident operations console for engineering teams. It connects service ownership, deployed versions, change provenance, and incident response in one reviewable workflow.
+DeployTrack is a release governance and reliability workbench for engineering teams. It connects service ownership, production change proposals, independent review, deployment outcomes, and incident response so teams can see the operational context behind a go/no-go decision.
 
-**Live app:** [deploytrack-8v6m.onrender.com](https://deploytrack-8v6m.onrender.com) · **Health:** [API status](https://deploytrack-8v6m.onrender.com/api/health) · **Source:** [GitHub repository](https://github.com/sravan189/deploytrack)
+**Live service:** [deploytrack-8v6m.onrender.com](https://deploytrack-8v6m.onrender.com) · **Source:** [GitHub repository](https://github.com/sravan189/deploytrack)
 
-## Features
+## Product workflows
 
-- JWT registration, sign-in, one-day sessions, bcrypt password hashing and protected API routes.
-- Service catalog with ownership context, technology stack, repository links, search, filters, pagination, editing and admin-only archival.
-- Release register with semantic versions, commit SHA provenance, environment and date filters, duplicate protection and guarded lifecycle transitions.
-- Incident response queue with severity and status filters, direct links to the affected service and release, resolution notes and role-aware actions.
-- Global keyboard search (`Ctrl+K`) across service names, release versions, commit SHAs and incident titles.
-- Command center with 7/30/90-day release trends, change failure rate, mean time to resolve, environment coverage, incident triage and latest production release posture.
-- Shared change log that brings release and incident records together, plus clear loading, empty, error and API connection states.
-- Request validation, centralized errors, responsive layouts and REST Client requests.
-
-## Technology stack
-
-- **Frontend:** React 18, Vite 6, Lucide icons, responsive CSS.
-- **Backend:** Node.js 22, Express 4, Mongoose 9, Zod 4, JWT and bcryptjs.
-- **Database:** MongoDB Atlas (MongoDB 8 cluster).
-- **Hosting and automation:** Render web service and GitHub Actions (lint, tests and production build).
+- **Change control:** propose a change with scope, service, environment, impact, planned window, commit, validation controls, and a rollback plan.
+- **Explainable risk:** the API calculates a 0–100 risk score from target environment, service criticality, impact, category, unchecked controls, and recent failed or rolled-back releases. The UI shows each contributing factor.
+- **Independent review:** authors submit a complete proposal; administrators approve it or request changes with a rationale. Authors cannot approve their own changes.
+- **Decision history:** creation, edits, submissions, and review decisions append timestamped events to the proposal.
+- **Service inventory:** searchable service catalog with owning team, criticality tier, availability target, repository, and technology context, plus edit permissions and administrative archival.
+- **Release register:** semantic versions, commit provenance, environment, release notes, date/status filters, duplicate protection, and guarded lifecycle transitions.
+- **Incident response:** severity/status queue, service and release links, required resolution notes, and role-aware actions.
+- **Command center:** review backlog, release activity, change failure rate, service production posture, incident triage, environment coverage, and upcoming change windows.
+- **Global search:** keyboard search (`Ctrl+K`) across services, releases, incidents, and change proposals.
 
 ## Architecture
 
 ```text
-React + Vite (client :5173)
-  pages/components → API client → JSON + Bearer JWT
-                       ↓
-Node + Express (server :5000)
-  routes → auth / validation / error middleware → business rules
-                       ↓ Mongoose references and indexes
-  MongoDB: users · services · deployments · incidents
+React + Vite
+  Command center · Change control · Services · Releases · Incidents · Operations history
+                         │ JSON REST + bearer token
+Node.js + Express        │
+  routes → Zod validation → permissions and lifecycle rules
+                         │ Mongoose
+MongoDB                  ├─ users
+                         ├─ services
+                         ├─ change requests + decision events
+                         ├─ deployments
+                         └─ incidents
 ```
 
-The four collections use references so deployment and incident histories can grow independently. Service ownership and incident reporter IDs support authorization. A unique compound index enforces one service/environment/version release under concurrent requests.
+The application is a modular MERN monolith. The API owns validation, authorization, change-risk calculation, state transitions, and persisted records. The React app presents those decisions and handles review workflows. Render serves the production client and API from one Node service.
 
-The assessment scope and acceptance criteria are documented in [`docs/product-spec.md`](docs/product-spec.md). The command center derives operational measures from stored records; its connection state comes from `/api/health`.
+## Run locally
 
-## Requirements and setup
-
-- Node.js 20 or newer and npm.
-- MongoDB Community or MongoDB Atlas.
+Requirements: Node.js 20 or newer, npm, and MongoDB Community or Atlas.
 
 ```bash
 git clone https://github.com/sravan189/deploytrack.git
@@ -49,91 +44,73 @@ cd deploytrack
 npm install
 ```
 
-Copy `server/.env.example` to `server/.env` and configure `MONGODB_URI`, `JWT_SECRET` (at least 32 characters), and `CLIENT_ORIGIN`. The client uses `client/.env.example`; its default `/api` URL is proxied by Vite to the local Express server on port 5000.
+Copy `server/.env.example` to `server/.env`. Set `MONGODB_URI`, `JWT_SECRET` (at least 32 characters), and `CLIENT_ORIGIN`. Then run:
 
 ```bash
-npm run dev       # API and client
-npm test          # backend unit tests
-npm run lint      # ESLint
-npm run build     # production frontend build
-npm run seed      # idempotent demo records
-npm run demo      # isolated MongoDB Memory Server with sample data at :5050
+npm run dev       # Express API on :5000 and Vite on :5173
+npm test          # route, workflow and MongoDB Memory Server tests
+npm run lint      # server and client ESLint
+npm run build     # production client bundle
+npm run seed      # idempotent demo records in the configured database
+npm run demo      # isolated in-memory MongoDB demo on :5050
 ```
 
-Open http://localhost:5173. API health is at http://localhost:5000/api/health. For a disposable seeded demo, run `npm run demo` and open http://localhost:5050. Sign in with `admin@deploytrack.dev` and `DeployTrack2026!`. The demo database runs in memory and is separate from Atlas. The standalone `npm run seed` command is for a database you explicitly configured; change the demo password before exposing any seeded database.
+Open http://localhost:5173. For a disposable demo, open http://localhost:5050 after `npm run demo` and sign in with `admin@deploytrack.dev` / `DeployTrack2026!`. The demo database is in memory and is discarded when the process exits. Do not expose the seeded demo account on a public database.
 
-## API
+## Main API routes
 
-All routes except health and auth require `Authorization: Bearer <token>`.
+Protected routes require `Authorization: Bearer <token>`.
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| GET | `/api/health` | API readiness |
-| POST | `/api/auth/register` | Create engineer account |
-| POST | `/api/auth/login` | Authenticate and issue JWT |
-| GET | `/api/auth/me` | Current user |
+| GET | `/api/health` | API and MongoDB readiness |
+| POST | `/api/auth/register` | Create an engineer account |
+| POST | `/api/auth/login` | Authenticate and issue a one-day token |
 | GET/POST | `/api/services` | Search/list and create services |
-| GET/PATCH | `/api/services/:id` | Read and edit service |
+| GET/PATCH | `/api/services/:id` | Read and edit a service |
 | PATCH | `/api/services/:id/archive` | Admin archive |
-| GET/POST | `/api/deployments` | Filter/list and create release |
-| GET | `/api/deployments/:id` | Read deployment |
-| PATCH | `/api/deployments/:id/status` | Guarded status transition |
-| GET/POST | `/api/incidents` | Filter/list and report incident |
+| GET/POST | `/api/changes` | Filter/list and propose a change |
+| GET/PATCH | `/api/changes/:id` | Read or edit an author's draft/returned proposal |
+| POST | `/api/changes/:id/submit` | Submit validated controls for review |
+| POST | `/api/changes/:id/decision` | Admin approval or request for changes |
+| GET/POST | `/api/deployments` | Filter/list and record releases |
+| PATCH | `/api/deployments/:id/status` | Advance a guarded release transition |
+| GET/POST | `/api/incidents` | Filter/list and report incidents |
 | GET/PATCH/DELETE | `/api/incidents/:id` | Read, update or admin delete |
-| GET | `/api/dashboard/summary?days=7\|30\|90` | Aggregated operational dashboard |
-| GET | `/api/search?q=<term>` | Search services, release versions and commit SHAs, and incident titles |
+| GET | `/api/dashboard/summary?days=7\|30\|90` | Aggregated operating view |
+| GET | `/api/search?q=<term>` | Search operational records |
 
-Success responses use `{ success: true, data, meta? }`. Errors use `{ success: false, error: { code, message, details? } }`. Lists default to 10 and cap at 50.
+## Verification
 
-## Business rules
+`npm test` runs Node's test runner, including MongoDB Memory Server workflows. It covers authentication, service and release validation, change-risk calculation, change submission and reviewer permissions, incident resolution, dashboard aggregation, and role checks. `npm run lint` and `npm run build` are the static and production-bundle checks. See [`docs/test-report.md`](docs/test-report.md) for the latest results and the limits of local verification.
 
-- Deployments require an active service and semantic version; service + environment + version must be unique.
-- Deployment states follow pending → success/failed and success → rolled_back. Failed and rolled-back states are terminal.
-- Incidents follow open → investigating → resolved. Resolution notes are required; `resolvedAt` is set automatically. Admins may reopen a resolved incident.
-- A linked deployment must belong to the same service as its incident.
-- Engineers can update services they created and incidents they reported; admins can update any and archive services.
-- Service archival preserves deployment and incident history.
-
-## Testing and debugging
-
-`npm test` runs 27 Node test-runner checks. Eight Supertest route tests use controlled model stubs for permission and validation cases. Two additional Supertest workflows use MongoDB Memory Server (MongoDB 7.0.14) to verify registration, authentication, case-insensitive service uniqueness, release creation and duplicate protection, deployment transitions, incident resolution, dashboard aggregation, and role checks against a real disposable MongoDB process. The first run downloads the MongoDB test binary. The full manual browser checklist remains separate in [`docs/test-report.md`](docs/test-report.md). On 2026-12-27, tests, lint and production build passed locally. Use [`docs/api.http`](docs/api.http) for repeatable manual HTTP checks.
-
-## Hosting
-
-The included `render.yaml` describes the single Node web service that builds the React client and serves it alongside the Express API. The currently configured service is live at the link above, connected to MongoDB Atlas, and uses `/api/health` as its health check. Its runtime secrets are set in Render and are not committed here. Atlas currently allows Render connections through a broad `0.0.0.0/0` access-list entry because the free Render service has no fixed outbound IP range; the database user is limited to `readWrite` on the `deploytrack` database.
-
-## Screenshots and demo
-
-The image below shows the local seeded command center. The walkthrough video demonstrates release recording, incident linking, and the change log.
+## Screenshots and demonstration
 
 ![DeployTrack command center](docs/screenshots/command-center.png)
 
-[Watch the DeployTrack application demonstration](docs/media/deploytrack-demo.webm)
+[Desktop change-control view](docs/screenshots/change-control.png) · [Mobile command center](docs/screenshots/command-center-mobile.png)
 
-## AI development experience (Code0)
+[Watch the application demonstration](docs/media/deploytrack-demo.webm)
 
-I used Code0's Git Tree to inspect the release-filter changes, service-action changes and published project baseline. For each task, I compared the extension's repository view with the source, API behavior or repository contents and recorded the result. The [Code0 development log](docs/code0-log.md) lists these three specific activities and what I independently checked.
+## Code0 development experience
 
-## Specific Code0 tasks
+The assessment requires the Code0 VS Code extension. The [Code0 development log](docs/code0-log.md) records specific Git Tree reviews and the independent checks performed. Do not treat Code0 output as verified behavior: the API rules are tested separately in the server workflow suite.
 
-1. Reviewed the release status/date filter changes in the client and checked the matching request parameters.
-2. Reviewed the service edit/archive changes and checked the related client and API route files.
-3. Reviewed the initial published project baseline and checked the public repository contents and hosting manifest.
+## Known limits
 
-## Known limitations
+- This assessment build is a single workspace. It does not implement tenant isolation or configurable separation-of-duty roles.
+- Change events are append-only through the application API but are not cryptographically immutable or a certified compliance audit log.
+- Change risk uses stored application history and explicit review controls; it is not a live production telemetry or SLO measurement.
+- There are no deployment webhooks, SSO, refresh-token rotation, email notifications, uploads, or real-time collaboration.
+- The one-day bearer token is stored by the browser client. Backend authorization remains authoritative.
+- Seed accounts are for local demonstration only.
 
-- No refresh-token rotation or httpOnly cookie; the demo stores a one-day JWT in localStorage.
-- UI role controls are not complete; backend authorization is authoritative.
-- No deployment webhook integration for release records, email notifications, tenant isolation, file uploads or live sockets. GitHub Actions runs lint, tests and the build; Render deploys from GitHub.
-- React component tests and the full manual browser workflow remain unverified; MongoDB-backed API workflows run with MongoDB Memory Server. Seed users are for local demo only.
-- Atlas currently accepts connections from any IP; replace this with a narrower Render egress range if the hosting plan provides fixed outbound addresses.
+## Assessment references
 
-## Submission checklist
-
-1. Run tests, lint, build and manual HTTP workflow against your MongoDB.
-2. Review the [application demonstration](docs/media/deploytrack-demo.webm), command center screenshot and Code0 activity log.
-3. Review the [public repository](https://github.com/sravan189/deploytrack) and [live app](https://deploytrack-8v6m.onrender.com); the health endpoint is [here](https://deploytrack-8v6m.onrender.com/api/health).
-4. Rehearse the implementation decisions in your own words; the interview requires explaining every component.
+- [Product specification](docs/product-spec.md)
+- [Test report](docs/test-report.md)
+- [Code0 development log](docs/code0-log.md)
+- [REST Client examples](docs/api.http)
 
 ## License
 

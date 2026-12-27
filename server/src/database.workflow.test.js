@@ -14,11 +14,13 @@ const { default: User } = await import('./models/User.js');
 const { default: Service } = await import('./models/Service.js');
 const { default: Deployment } = await import('./models/Deployment.js');
 const { default: Incident } = await import('./models/Incident.js');
+const { default: ChangeRequest } = await import('./models/ChangeRequest.js');
 
 let mongo;
 let token;
 let serviceId;
 let deploymentId;
+let changeId;
 
 before(async () => {
   mongo = await MongoMemoryServer.create({ binary: { version: '7.0.14' } });
@@ -59,10 +61,12 @@ test('register, release, incident and dashboard workflows persist through MongoD
   assert.equal(currentUser.body.data.user.email, 'integration@example.test');
 
   const service = await request(app).post('/api/services').set(auth).send({
-    name: 'Gateway API', description: 'Public request gateway', techStack: ['Node.js', 'MongoDB'],
+    name: 'Gateway API', description: 'Public request gateway', ownerTeam: 'Platform Engineering', criticality: 'tier1', availabilityTarget: 99.95, techStack: ['Node.js', 'MongoDB'],
   });
   assert.equal(service.status, 201);
   serviceId = service.body.data._id;
+  assert.equal(service.body.data.ownerTeam, 'Platform Engineering');
+  assert.equal(service.body.data.availabilityTarget, 99.95);
 
   const duplicateService = await request(app).post('/api/services').set(auth).send({ name: 'gateway api' });
   assert.equal(duplicateService.status, 409);
@@ -101,6 +105,26 @@ test('register, release, incident and dashboard workflows persist through MongoD
   const rollback = await request(app).patch(`/api/deployments/${deploymentId}/status`).set(auth).send({ status: 'rolled_back' });
   assert.equal(rollback.status, 200);
 
+  const proposal = await request(app).post('/api/changes').set(auth).send({
+    service: serviceId,
+    title: 'Rotate the public signing key',
+    summary: 'Replace the public signing key, verify token validation against the new key, and keep the previous key available through the rollback window.',
+    environment: 'production', category: 'security', impact: 'high', plannedFor: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+    commitSha: 'a123456', controls: { testsPassed: false, stagingVerified: true, monitoringReady: true },
+    rollbackPlan: 'Restore the previous key in the key store, roll traffic back to the last stable release, and verify authentication failures return to baseline.',
+  });
+  assert.equal(proposal.status, 201);
+  changeId = proposal.body.data._id;
+  assert.equal(proposal.body.data.risk.tier, 'high');
+  assert.ok(proposal.body.data.risk.drivers.includes('Automated tests not confirmed'));
+  const blockedSubmit = await request(app).post(`/api/changes/${changeId}/submit`).set(auth);
+  assert.equal(blockedSubmit.status, 400);
+  const updatedProposal = await request(app).patch(`/api/changes/${changeId}`).set(auth).send({ controls: { testsPassed: true, stagingVerified: true, monitoringReady: true } });
+  assert.equal(updatedProposal.status, 200);
+  const submittedProposal = await request(app).post(`/api/changes/${changeId}/submit`).set(auth);
+  assert.equal(submittedProposal.status, 200);
+  assert.equal(submittedProposal.body.data.status, 'in_review');
+
   const incident = await request(app).post('/api/incidents').set(auth).send({
     service: serviceId,
     relatedDeployment: deploymentId,
@@ -126,6 +150,7 @@ test('register, release, incident and dashboard workflows persist through MongoD
   assert.equal(dashboard.body.data.totals.services, 1);
   assert.equal(dashboard.body.data.totals.deployments, 1);
   assert.equal(dashboard.body.data.totals.openIncidents, 0);
+  assert.equal(dashboard.body.data.totals.pendingReviews, 1);
   assert.equal(dashboard.body.data.deploymentsByEnvironment.production, 1);
   assert.equal(dashboard.body.data.periodDeployments, 1);
   assert.equal(dashboard.body.data.changeFailureRate, 100);
@@ -135,8 +160,10 @@ test('register, release, incident and dashboard workflows persist through MongoD
 
   const storedRelease = await Deployment.findById(deploymentId).lean();
   const storedIncident = await Incident.findById(incidentId).lean();
+  const storedChange = await ChangeRequest.findById(changeId).lean();
   assert.equal(storedRelease.status, 'rolled_back');
   assert.equal(storedIncident.status, 'resolved');
+  assert.deepEqual(storedChange.events.map(event => event.type), ['proposed', 'edited', 'submitted']);
 });
 
 test('MongoDB-backed uniqueness and role checks reject forbidden writes', async () => {
@@ -151,6 +178,48 @@ test('MongoDB-backed uniqueness and role checks reject forbidden writes', async 
   const admin = await User.create({ name: 'Integration Admin', email: 'admin@example.test', passwordHash: 'test-hash', role: 'admin' });
   const adminToken = jwt.sign({ sub: admin.id }, process.env.JWT_SECRET, { expiresIn: '1h' });
   assert.equal(engineer.role, 'engineer');
+
+  const engineerDecision = await request(app).post(`/api/changes/${changeId}/decision`).set(auth).send({ decision: 'approve', note: 'All three validation controls are confirmed.' });
+  assert.equal(engineerDecision.status, 403);
+  const approved = await request(app).post(`/api/changes/${changeId}/decision`).set({ Authorization: `Bearer ${adminToken}` }).send({ decision: 'approve', note: 'Controls and rollback plan reviewed; approval recorded.' });
+  assert.equal(approved.status, 200);
+  assert.equal(approved.body.data.status, 'approved');
+  assert.equal(approved.body.data.events.at(-1).type, 'approved');
+  const adminProposal = await request(app).post('/api/changes').set({ Authorization: `Bearer ${adminToken}` }).send({
+    service: serviceId,
+    title: 'Update the internal service discovery records',
+    summary: 'Update service discovery records and verify that the internal clients continue to resolve each active endpoint after the change.',
+    environment: 'staging', category: 'maintenance', impact: 'low', plannedFor: new Date(Date.now() + 3 * 60 * 60 * 1000).toISOString(),
+    controls: { testsPassed: true, stagingVerified: true, monitoringReady: true },
+    rollbackPlan: 'Restore the previous service discovery configuration and verify internal client requests against the prior endpoint set.',
+  });
+  assert.equal(adminProposal.status, 201);
+  const adminSubmission = await request(app).post(`/api/changes/${adminProposal.body.data._id}/submit`).set({ Authorization: `Bearer ${adminToken}` });
+  assert.equal(adminSubmission.status, 200);
+  const selfApproval = await request(app).post(`/api/changes/${adminProposal.body.data._id}/decision`).set({ Authorization: `Bearer ${adminToken}` }).send({ decision: 'approve', note: 'Approve my own change after reviewing the controls.' });
+  assert.equal(selfApproval.status, 403);
+
+  const invalidChange = await request(app).get('/api/changes/not-an-object-id').set(auth);
+  assert.equal(invalidChange.status, 400);
+  const returnedProposal = await request(app).post('/api/changes').set(auth).send({
+    service: serviceId,
+    title: 'Adjust request timeout limits',
+    summary: 'Raise the request timeout for a small group of internal clients and observe the latency budget before wider rollout.',
+    environment: 'staging', category: 'maintenance', impact: 'moderate', plannedFor: new Date(Date.now() + 4 * 60 * 60 * 1000).toISOString(),
+    controls: { testsPassed: true, stagingVerified: true, monitoringReady: true },
+    rollbackPlan: 'Restore the previous timeout values and verify that the client error rate is within the existing service baseline.',
+  });
+  assert.equal(returnedProposal.status, 201);
+  const returnedSubmission = await request(app).post(`/api/changes/${returnedProposal.body.data._id}/submit`).set(auth);
+  assert.equal(returnedSubmission.status, 200);
+  const requestChanges = await request(app).post(`/api/changes/${returnedProposal.body.data._id}/decision`).set({ Authorization: `Bearer ${adminToken}` }).send({ decision: 'request_changes', note: 'Add a specific rollback signal and monitoring threshold before scheduling.' });
+  assert.equal(requestChanges.status, 200);
+  assert.equal(requestChanges.body.data.status, 'changes_requested');
+  const editReturned = await request(app).patch(`/api/changes/${returnedProposal.body.data._id}`).set(auth).send({ summary: 'Raise the request timeout for a small group of internal clients, confirm the alert threshold, and observe the latency budget before wider rollout.' });
+  assert.equal(editReturned.status, 200);
+  const resubmit = await request(app).post(`/api/changes/${returnedProposal.body.data._id}/submit`).set(auth);
+  assert.equal(resubmit.status, 200);
+  assert.deepEqual(resubmit.body.data.events.map(event => event.type), ['proposed', 'submitted', 'changes_requested', 'edited', 'submitted']);
 
   const archived = await request(app).patch(`/api/services/${serviceId}/archive`).set({ Authorization: `Bearer ${adminToken}` });
   assert.equal(archived.status, 200);

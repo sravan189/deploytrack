@@ -20,7 +20,8 @@ const date = (value) =>
 export default function CommandCenter({ summary, period, onPeriodChange, onCreate }) {
   const cards = [
     { label: "Services monitored", value: number(summary?.totals.services), note: "Active in the catalog", icon: Box, tone: "violet" },
-    { label: `Releases · ${period} days`, value: number(summary?.periodDeployments), note: "Across every environment", icon: Rocket, tone: "blue" },
+    { label: "Changes in review", value: number(summary?.totals.pendingReviews), note: "Awaiting an independent decision", icon: ShieldCheck, tone: "blue" },
+    { label: `Releases · ${period} days`, value: number(summary?.periodDeployments), note: "Across every environment", icon: Rocket, tone: "violet" },
     { label: "Change failure rate", value: `${summary?.changeFailureRate ?? 0}%`, note: "Failed or rolled back", icon: Workflow, tone: "amber" },
     { label: "Open incidents", value: number(summary?.totals.openIncidents), note: "Require team attention", icon: Siren, tone: summary?.totals.openIncidents ? "red" : "green" },
   ];
@@ -35,10 +36,11 @@ export default function CommandCenter({ summary, period, onPeriodChange, onCreat
         <div>
           <span className="eyebrow">ENGINEERING OPERATIONS</span>
           <h1>Command center</h1>
-          <p>Release posture, delivery activity, and incidents that need a response.</p>
+          <p>Change approvals, release outcomes, and service health in one operating view.</p>
         </div>
         <div className="command-actions">
           <button className="button button-secondary" onClick={() => onCreate("Services")}><Plus size={16} /> Add service</button>
+          <button className="button button-secondary" onClick={() => onCreate("Changes")}><ShieldCheck size={16} /> Propose change</button>
           <button className="button button-primary" onClick={() => onCreate("Deployments")}><Rocket size={16} /> Record release</button>
         </div>
       </section>
@@ -136,6 +138,11 @@ export default function CommandCenter({ summary, period, onPeriodChange, onCreat
                 })}
               </div>
               <div className="mttr-card"><span><Clock3 size={16} /> Mean time to resolve</span><b>{summary?.meanTimeToResolveHours == null ? "—" : `${summary.meanTimeToResolveHours}h`}</b><small>Resolved incidents · selected period</small></div>
+            </article>
+            <article className="surface upcoming-change-panel">
+              <header className="surface-heading"><div><span className="eyebrow">CHANGE WINDOW</span><h2>Scheduled changes</h2><p>Reviewed proposals and upcoming windows</p></div><button className="icon-link" onClick={() => onCreate("Changes")} aria-label="Open change control"><ArrowUpRight size={17} /></button></header>
+              {(summary?.upcomingChanges || []).length ? <div className="upcoming-change-list">{summary.upcomingChanges.map(change => <button key={change._id} onClick={() => onCreate("Changes")}><span className={`change-risk-marker risk-${change.risk?.tier}`} /><span><b>{change.title}</b><small>{change.service?.name || "Service"} · {change.environment}</small></span><time>{date(change.plannedFor)}</time></button>)}</div> : <div className="upcoming-empty"><Clock3 size={22} /><b>No scheduled changes</b><span>Approved change windows appear here.</span></div>}
+              <button className="surface-link" onClick={() => onCreate("Changes")}>Review change queue <ArrowUpRight size={14} /></button>
             </article>
           </section>
         </>

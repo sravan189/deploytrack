@@ -14,6 +14,7 @@ import {
 import "./auth-reference.css";
 import CommandCenter from "./CommandCenter.jsx";
 import ChangeLog from "./ChangeLog.jsx";
+import ChangeReview from "./ChangeReview.jsx";
 
 const base = import.meta.env.VITE_API_URL || "/api";
 async function call(path, token, options = {}) {
@@ -58,6 +59,7 @@ export default function DeployTrackApp() {
     }
   });
   const [page, setPage] = useState("Overview"),
+    [changeSearchId, setChangeSearchId] = useState(""),
     [summary, setSummary] = useState(null),
     [items, setItems] = useState([]),
     [services, setServices] = useState([]),
@@ -129,9 +131,10 @@ export default function DeployTrackApp() {
           if (incidentSeverity) params.set("severity", incidentSeverity);
         }
         if (page === "Activity") {
-          const [releases, incidents] = await Promise.all([
+          const [releases, incidents, changes] = await Promise.all([
             call("/deployments?limit=50", token),
             call("/incidents?limit=50", token),
+            call("/changes?limit=100", token),
           ]);
           const activity = [
             ...releases.data.map((item) => ({
@@ -154,6 +157,16 @@ export default function DeployTrackApp() {
               createdAt: item.createdAt,
               actor: item.reportedBy?.name,
             })),
+            ...changes.data.flatMap((item) => (item.events || []).map((event) => ({
+              id: `change-${item._id}-${event._id}`,
+              kind: "change",
+              title: ({ proposed: "Change proposed", edited: "Change proposal updated", submitted: "Change submitted for review", approved: "Change approved", changes_requested: "Changes requested" })[event.type] || "Change updated",
+              subject: item.title,
+              status: event.type,
+              environment: item.environment,
+              createdAt: event.createdAt,
+              actor: event.actor?.name,
+            }))),
           ].sort((left, right) => new Date(right.createdAt) - new Date(left.createdAt));
           setItems(activity);
           setMeta(null);
@@ -225,7 +238,7 @@ export default function DeployTrackApp() {
     navigate(target);
     setEditing(null);
     setError("");
-    setModal(true);
+    setModal(target !== "Changes");
   };
   const openSearchResult = (result) => {
     setGlobalOpen(false);
@@ -237,6 +250,9 @@ export default function DeployTrackApp() {
       navigate("Deployments");
       setFilter(result.environment);
       setReleaseStatus(result.status);
+    } else if (result.kind === "change") {
+      setChangeSearchId(result.id);
+      navigate("Changes");
     } else {
       navigate("Incidents");
       setFilter(result.status);
@@ -286,10 +302,11 @@ export default function DeployTrackApp() {
   if (!session) return <Login onLogin={login} />;
   const nav = [
     ["Command center", "Overview", Layers3],
+    ["Change control", "Changes", ShieldCheck],
     ["Services", "Services", Box],
     ["Deployments", "Deployments", Rocket],
     ["Incidents", "Incidents", CircleAlert],
-    ["Change log", "Activity", ActivitySquare],
+    ["Operations history", "Activity", ActivitySquare],
   ];
   return (
     <div className="shell">
@@ -342,7 +359,7 @@ export default function DeployTrackApp() {
             <input ref={globalSearchInput} aria-label="Search services, releases, and incidents" placeholder="Search services, releases, incidents" value={globalSearch} onChange={(event) => { setGlobalSearch(event.target.value); setGlobalOpen(true); }} onFocus={() => setGlobalOpen(true)} onKeyDown={(event) => { if (event.key === "Escape") setGlobalOpen(false); if (event.key === "Enter" && globalResults[0]) openSearchResult(globalResults[0]); }} />
             <kbd>Ctrl K</kbd>
             {globalOpen && globalSearch.trim().length >= 2 && <div className="global-search-results" role="listbox" aria-label="Search results">
-              {globalSearching ? <div className="search-feedback">Searching records…</div> : globalResults.length ? globalResults.map((result) => <button key={`${result.kind}-${result.id}`} onMouseDown={(event) => event.preventDefault()} onClick={() => openSearchResult(result)}><span className={`search-result-icon ${result.kind}`}>{result.kind === "service" ? <Box size={15} /> : result.kind === "deployment" ? <Rocket size={15} /> : <CircleAlert size={15} />}</span><span><b>{result.title}</b><small>{result.detail}</small></span><em>{result.kind}</em></button>) : <div className="search-feedback">No matching records</div>}
+              {globalSearching ? <div className="search-feedback">Searching records…</div> : globalResults.length ? globalResults.map((result) => <button key={`${result.kind}-${result.id}`} onMouseDown={(event) => event.preventDefault()} onClick={() => openSearchResult(result)}><span className={`search-result-icon ${result.kind}`}>{result.kind === "service" ? <Box size={15} /> : result.kind === "deployment" ? <Rocket size={15} /> : result.kind === "change" ? <ShieldCheck size={15} /> : <CircleAlert size={15} />}</span><span><b>{result.title}</b><small>{result.detail}</small></span><em>{result.kind}</em></button>) : <div className="search-feedback">No matching records</div>}
             </div>}
           </div>
           <div className="top-actions">
@@ -354,6 +371,8 @@ export default function DeployTrackApp() {
           {error && <div className="list-error" role="alert">{error}<button onClick={load}>Retry</button></div>}
           {page === "Overview" ? (
             <CommandCenter summary={summary} period={period} onPeriodChange={setPeriod} onCreate={createRecord} />
+          ) : page === "Changes" ? (
+            <ChangeReview token={token} user={session.user} services={services} initialChangeId={changeSearchId} onChanged={load} />
           ) : page === "Activity" ? (
             <ChangeLog rows={items} />
           ) : (
@@ -423,6 +442,23 @@ export default function DeployTrackApp() {
                     type="url"
                     defaultValue={editing?.repoUrl || ""}
                     placeholder="https://github.com/org/repo"
+                  />
+                  <Field
+                    label="Owning team"
+                    name="ownerTeam"
+                    maxLength="60"
+                    defaultValue={editing?.ownerTeam || ""}
+                    placeholder="e.g. Platform Engineering"
+                  />
+                  <label className="form-field">Service criticality<select name="criticality" defaultValue={editing?.criticality || "tier2"}><option value="tier1">Tier 1 · customer critical</option><option value="tier2">Tier 2 · business important</option><option value="tier3">Tier 3 · internal or supporting</option></select></label>
+                  <Field
+                    label="Availability target (%)"
+                    name="availabilityTarget"
+                    type="number"
+                    min="99"
+                    max="99.999"
+                    step="0.001"
+                    defaultValue={editing?.availabilityTarget || 99.9}
                   />
                   <Field
                     label="Description"
@@ -522,12 +558,12 @@ function Login({ onLogin }) {
           </span>
           deploy<span>track</span>
         </a>
-        <div className="auth-kicker">RELEASES, WITHOUT THE GUESSWORK</div>
+        <div className="auth-kicker">CHANGE GOVERNANCE & RELIABILITY</div>
         <h1>{register ? "Create your account" : "Welcome back"}</h1>
         <p>
           {register
-            ? "Start tracking every release and incident."
-            : "Sign in to see what shipped and what needs attention."}
+            ? "Set up your team’s release and change review workspace."
+            : "Review proposed changes, release outcomes, and incidents."}
         </p>
         <form onSubmit={submit}>
           {register && (
@@ -565,13 +601,13 @@ function Login({ onLogin }) {
         </button>
       </div>
       <div className="auth-side">
-        <span className="auth-side-kicker">DELIVERY VISIBILITY</span>
+        <span className="auth-side-kicker">ENGINEERING OPERATIONS</span>
         <h2>
-          Ship with
+          Make every
           <br />
-          <em>confidence.</em>
+          <em>change clear.</em>
         </h2>
-        <p>One dependable record for every service, release, and incident.</p>
+        <p>Follow a change from proposal and independent review through release and operational outcome.</p>
         <div className="auth-orbit">
           <Rocket size={38} />
         </div>
@@ -672,10 +708,10 @@ function ServiceTable({ rows, onEdit, onArchive }) {
   return (
     <div className="data-table">
       <div className="table-head service-cols">
-        <span>SERVICE</span>
+        <span>SERVICE / OWNER</span>
         <span>TECH STACK</span>
-        <span>STATUS</span>
-        <span>UPDATED / ACTIONS</span>
+        <span>CRITICALITY / TARGET</span>
+        <span>STATUS / ACTIONS</span>
       </div>
       {rows.length ? (
         rows.map((row) => (
@@ -687,11 +723,12 @@ function ServiceTable({ rows, onEdit, onArchive }) {
               <span>
                 <b>{row.name}</b>
                 <small>{row.description || "No description"}</small>
+                <small className="service-owner-team">{row.ownerTeam || "Team not assigned"}</small>
               </span>
             </div>
             <span>{row.techStack?.join(" · ") || "—"}</span>
-            <span className={`status status-${row.status}`}>{row.status}</span>
-            <span className="date-cell">{when(row.updatedAt)}
+            <span className="service-tier-cell"><b>{({ tier1: "Tier 1", tier2: "Tier 2", tier3: "Tier 3" })[row.criticality] || "Tier 2"}</b><small>{row.availabilityTarget || 99.9}% availability</small></span>
+            <span className="date-cell"><span className={`status status-${row.status}`}>{row.status}</span><small>Updated {when(row.updatedAt)}</small>
               <span className="row-actions">
                 <button onClick={() => onEdit?.(row)}>Edit</button>
                 {onArchive && row.status === "active" && <button onClick={() => onArchive(row)}>Archive</button>}
