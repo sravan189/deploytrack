@@ -4,6 +4,8 @@ DeployTrack is a release governance and reliability workbench for engineering te
 
 **Live service:** [deploytrack-8v6m.onrender.com](https://deploytrack-8v6m.onrender.com) · **Source:** [GitHub repository](https://github.com/sravan189/deploytrack)
 
+Render auto-deploys `main` when repository webhooks are active. If the live page is still on an older build, put the service's Render deploy-hook URL in the local `.render-deploy-hook` file (this file is git-ignored) and run `npm run deploy:render`. The helper validates the host and never prints the hook.
+
 ## Product workflows
 
 - **Change control:** propose a change with scope, service, environment, impact, planned window, commit, validation controls, and a rollback plan.
@@ -70,6 +72,7 @@ Protected routes require `Authorization: Bearer <token>`.
 | GET/PATCH | `/api/services/:id` | Read and edit a service |
 | PATCH | `/api/services/:id/archive` | Admin archive |
 | GET/POST | `/api/changes` | Filter/list and propose a change |
+| GET | `/api/changes/summary` | Filter-independent review queue counts |
 | GET/PATCH | `/api/changes/:id` | Read or edit an author's draft/returned proposal |
 | POST | `/api/changes/:id/submit` | Submit validated controls for review |
 | POST | `/api/changes/:id/decision` | Admin approval or request for changes |

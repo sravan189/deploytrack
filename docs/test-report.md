@@ -2,13 +2,13 @@
 
 ## Verification · 2026-12-27
 
-- `npm.cmd test`: passed, 27 tests. MongoDB Memory Server workflows cover registration, authentication, releases, incidents, change risk scoring, required controls, submission, reviewer authorization, self-approval prevention, and dashboard aggregates.
+- `npm.cmd test`: passed, 27 tests. MongoDB Memory Server workflows cover registration, authentication, releases, incidents, change risk scoring and recalculation at submission, required controls, submission/resubmission, reviewer authorization, self-approval prevention, filter-independent review counts, and dashboard aggregates.
 - `npm.cmd run lint`: passed for the server and client.
 - `npm.cmd run build`: passed; Vite produced the release-governance production bundle.
 - `git diff --check`: passed before publication.
 - The local demo uses a fresh, disposable MongoDB Memory Server and seeded service, release, incident, and change-review records.
 - A 14-scene local browser demonstration was recorded. Desktop and 390 px mobile layouts were reviewed. The mobile sidebar label clipping found in the first pass was corrected before the final recording.
-- The public Render service was verified to serve a JavaScript bundle last modified on 2026-12-20 after the previous auto-deploy trigger. The new source has not been confirmed live; deployment requires a Render manual deploy unless its auto-deploy begins serving the latest commit.
+- The public Render service was verified to serve the old JavaScript bundle with the Northstar label after the `c3eff53` source push. The new source is not live until the served bundle changes. The Render manifest now explicitly tracks `main`, and a local deploy-hook helper is available if service auto-deploy is inactive.
 
 ## Coverage
 

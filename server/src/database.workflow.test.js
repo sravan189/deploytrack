@@ -124,6 +124,10 @@ test('register, release, incident and dashboard workflows persist through MongoD
   const submittedProposal = await request(app).post(`/api/changes/${changeId}/submit`).set(auth);
   assert.equal(submittedProposal.status, 200);
   assert.equal(submittedProposal.body.data.status, 'in_review');
+  const changeSummary = await request(app).get('/api/changes/summary').set(auth);
+  assert.equal(changeSummary.status, 200);
+  assert.equal(changeSummary.body.data.inReview, 1);
+  assert.equal(changeSummary.body.data.highRisk, 1);
 
   const incident = await request(app).post('/api/incidents').set(auth).send({
     service: serviceId,
@@ -210,8 +214,14 @@ test('MongoDB-backed uniqueness and role checks reject forbidden writes', async 
     rollbackPlan: 'Restore the previous timeout values and verify that the client error rate is within the existing service baseline.',
   });
   assert.equal(returnedProposal.status, 201);
+  const scoreAtDraft = returnedProposal.body.data.risk.score;
+  const newFailure = await request(app).post('/api/deployments').set(auth).send({ service: serviceId, version: '1.0.2', environment: 'production' });
+  assert.equal(newFailure.status, 201);
+  const failedRelease = await request(app).patch(`/api/deployments/${newFailure.body.data._id}/status`).set(auth).send({ status: 'failed' });
+  assert.equal(failedRelease.status, 200);
   const returnedSubmission = await request(app).post(`/api/changes/${returnedProposal.body.data._id}/submit`).set(auth);
   assert.equal(returnedSubmission.status, 200);
+  assert.ok(returnedSubmission.body.data.risk.score > scoreAtDraft);
   const requestChanges = await request(app).post(`/api/changes/${returnedProposal.body.data._id}/decision`).set({ Authorization: `Bearer ${adminToken}` }).send({ decision: 'request_changes', note: 'Add a specific rollback signal and monitoring threshold before scheduling.' });
   assert.equal(requestChanges.status, 200);
   assert.equal(requestChanges.body.data.status, 'changes_requested');

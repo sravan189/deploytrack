@@ -1,6 +1,7 @@
 services:
   - type: web
     name: deploytrack
+    branch: main
     runtime: node
     plan: free
     autoDeploy: true

@@ -27,7 +27,7 @@ The backend enforces permissions. UI role controls only reflect those rules.
 - Proposed changes move through `draft → in_review → approved` or `changes_requested`; rejected proposals remain in their review state with the recorded decision.
 - Only administrators can approve or request changes. The author cannot approve their own change.
 - A change needs a valid service, concise scope, planned window, rollback plan, and at least one validation control before submission.
-- Risk is calculated by the API from target environment, service criticality, impact, change category, unchecked controls, and recent service release outcomes. Clients cannot submit or override the score.
+- Risk is calculated by the API from target environment, service criticality, impact, change category, unchecked controls, and recent service release outcomes. It is refreshed when a proposal is edited and again at submission. Clients cannot submit or override the score.
 - Every creation, submission, edit, and reviewer decision appends a timestamped event to the change record.
 - A deployment or incident keeps its existing service relationship; change approval does not claim that a deployment actually ran.
 

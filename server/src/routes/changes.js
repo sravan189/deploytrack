@@ -2,10 +2,10 @@ import { Router } from 'express';
 import mongoose from 'mongoose';
 import { z } from 'zod';
 import ChangeRequest from '../models/ChangeRequest.js';
-import Deployment from '../models/Deployment.js';
 import Service from '../models/Service.js';
 import { asyncHandler } from '../middleware/asyncHandler.js';
 import { requireRole } from '../middleware/auth.js';
+import { assessChangeRisk } from '../services/changeRisk.js';
 
 const router = Router();
 router.param('id', (req, res, next, id) => {
@@ -26,26 +26,19 @@ const fields = z.object({
   rollbackPlan: z.string().trim().min(20).max(1200),
 }).strict();
 
-async function calculateRisk(input, service) {
-  let score = input.environment === 'production' ? 30 : input.environment === 'staging' ? 12 : 0;
-  const drivers = [];
-  if (input.environment === 'production') drivers.push('Targets production');
-  if (service?.criticality === 'tier1') { score += 10; drivers.push('Tier 1 service criticality'); }
-  if (input.impact === 'high') { score += 25; drivers.push('High customer impact'); }
-  else if (input.impact === 'moderate') { score += 12; drivers.push('Moderate customer impact'); }
-  if (['data', 'security', 'infrastructure'].includes(input.category)) { score += 12; drivers.push(`${input.category[0].toUpperCase()}${input.category.slice(1)} change`); }
-  for (const [key, label] of [['testsPassed', 'Automated tests not confirmed'], ['stagingVerified', 'Staging verification missing'], ['monitoringReady', 'Monitoring plan missing']]) {
-    if (!input.controls[key]) { score += 10; drivers.push(label); }
-  }
-  const cutoff = new Date(Date.now() - 90 * 86_400_000);
-  const recentFailures = await Deployment.countDocuments({ service: input.service, status: { $in: ['failed', 'rolled_back'] }, createdAt: { $gte: cutoff } });
-  if (recentFailures > 0) { score += Math.min(15, recentFailures * 5); drivers.push(`${recentFailures} recent release failure${recentFailures === 1 ? '' : 's'}`); }
-  score = Math.min(100, score);
-  return { score, tier: score >= 65 ? 'high' : score >= 35 ? 'moderate' : 'low', drivers };
-}
-
 const populate = [{ path: 'service', select: 'name status repoUrl techStack' }, { path: 'proposedBy', select: 'name role' }, { path: 'reviewer', select: 'name role' }, { path: 'events.actor', select: 'name role' }];
 const view = (query) => query.populate(populate);
+
+router.get('/summary', asyncHandler(async (req, res) => {
+  const now = new Date();
+  const nextWindow = new Date(now.getTime() + 7 * 86_400_000);
+  const [inReview, highRisk, approvedUpcoming] = await Promise.all([
+    ChangeRequest.countDocuments({ status: 'in_review' }),
+    ChangeRequest.countDocuments({ status: { $in: ['in_review', 'approved'] }, 'risk.tier': 'high' }),
+    ChangeRequest.countDocuments({ status: 'approved', plannedFor: { $gte: now, $lte: nextWindow } }),
+  ]);
+  res.json({ success: true, data: { inReview, highRisk, approvedUpcoming } });
+}));
 
 router.get('/', asyncHandler(async (req, res) => {
   const query = z.object({ status: z.enum(['draft', 'in_review', 'approved', 'changes_requested']).optional(), environment: z.enum(['dev', 'staging', 'production']).optional(), risk: z.enum(['low', 'moderate', 'high']).optional(), service: z.string().regex(/^[a-f\d]{24}$/i).optional(), id: z.string().regex(/^[a-f\d]{24}$/i).optional(), q: z.string().trim().max(100).optional(), limit: z.coerce.number().int().min(1).max(100).default(50) }).parse(req.query);
@@ -61,7 +54,7 @@ router.post('/', asyncHandler(async (req, res) => {
   const input = fields.parse(req.body);
   const service = await Service.findById(input.service).lean();
   if (!service || service.status !== 'active') return res.status(service ? 409 : 404).json({ success: false, error: { code: service ? 'CONFLICT' : 'NOT_FOUND', message: service ? 'Choose an active service.' : 'Service not found.' } });
-  const risk = await calculateRisk(input, service);
+  const risk = await assessChangeRisk(input, service);
   const data = await ChangeRequest.create({ ...input, risk, proposedBy: req.user._id, events: [{ type: 'proposed', actor: req.user._id, message: 'Change proposal created.' }] });
   res.status(201).json({ success: true, data: await view(ChangeRequest.findById(data._id)).lean() });
 }));
@@ -84,7 +77,7 @@ router.patch('/:id', asyncHandler(async (req, res) => {
   const service = await Service.findById(merged.service).lean();
   if (!service || service.status !== 'active') return res.status(400).json({ success: false, error: { code: 'VALIDATION_ERROR', message: 'Choose an active service.' } });
   change.set(input);
-  change.risk = await calculateRisk(merged, service);
+  change.risk = await assessChangeRisk(merged, service);
   change.events.push({ type: 'edited', actor: req.user._id, message: 'Proposal details updated.' });
   await change.save();
   res.json({ success: true, data: await view(ChangeRequest.findById(change._id)).lean() });
@@ -97,6 +90,9 @@ router.post('/:id/submit', asyncHandler(async (req, res) => {
   if (!['draft', 'changes_requested'].includes(change.status)) return res.status(409).json({ success: false, error: { code: 'CONFLICT', message: 'This change is not ready for submission.' } });
   const missing = Object.entries(change.controls).filter(([key, value]) => key !== '_id' && !value).map(([key]) => key);
   if (missing.length) return res.status(400).json({ success: false, error: { code: 'VALIDATION_ERROR', message: 'Confirm all three release controls before submitting for review.', details: missing } });
+  const service = await Service.findById(change.service).lean();
+  if (!service || service.status !== 'active') return res.status(409).json({ success: false, error: { code: 'CONFLICT', message: 'This proposal no longer targets an active service.' } });
+  change.risk = await assessChangeRisk(change.toObject(), service);
   change.status = 'in_review';
   change.reviewer = null;
   change.reviewNote = '';

@@ -15,6 +15,7 @@ async function api(path, token, options = {}) {
 
 export default function ChangeReview({ token, user, services, initialChangeId, onChanged }) {
   const [changes, setChanges] = useState([]);
+  const [summary, setSummary] = useState({ inReview: 0, highRisk: 0, approvedUpcoming: 0 });
   const [selectedId, setSelectedId] = useState('');
   const [status, setStatus] = useState('in_review');
   const [environment, setEnvironment] = useState('');
@@ -37,8 +38,9 @@ export default function ChangeReview({ token, user, services, initialChangeId, o
       if (environment) params.set('environment', environment);
       if (risk) params.set('risk', risk);
       if (initialChangeId) params.set('id', initialChangeId);
-      const rows = await api(`/changes?${params}`, token);
+      const [rows, counts] = await Promise.all([api(`/changes?${params}`, token), api('/changes/summary', token)]);
       setChanges(rows);
+      setSummary(counts);
       setSelectedId(current => initialChangeId && rows.some(row => row._id === initialChangeId) ? initialChangeId : rows.some(row => row._id === current) ? current : rows[0]?._id || '');
     } catch (requestError) { setError(requestError.message); }
     finally { setLoading(false); }
@@ -99,8 +101,8 @@ export default function ChangeReview({ token, user, services, initialChangeId, o
     finally { setDecisionBusy(false); }
   }
 
-  const queueCount = changes.filter(item => item.status === 'in_review').length;
-  const highRisk = changes.filter(item => item.risk?.tier === 'high').length;
+  const queueCount = summary.inReview;
+  const highRisk = summary.highRisk;
 
   return (
     <div className="change-control-page">
@@ -112,7 +114,7 @@ export default function ChangeReview({ token, user, services, initialChangeId, o
       <section className="change-summary-strip" aria-label="Change review summary">
         <div><span>In review</span><b>{queueCount}</b><small>Awaiting an independent decision</small></div>
         <div><span>High risk</span><b>{highRisk}</b><small>Needs explicit mitigation review</small></div>
-        <div><span>Window</span><b>{changes.filter(row => row.status === 'approved').length}</b><small>Approved and scheduled changes</small></div>
+        <div><span>Window</span><b>{summary.approvedUpcoming}</b><small>Approved in the next seven days</small></div>
         <div className="change-summary-note"><ShieldCheck size={19} /><span>Every approval is recorded with its reviewer and rationale.</span></div>
       </section>
 

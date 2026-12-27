@@ -6,4 +6,5 @@ client/dist/
 coverage/
 work/
 .tmp/
+.render-deploy-hook
 .DS_Store

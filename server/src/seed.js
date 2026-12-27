@@ -6,6 +6,7 @@ import Service from './models/Service.js';
 import Deployment from './models/Deployment.js';
 import Incident from './models/Incident.js';
 import ChangeRequest from './models/ChangeRequest.js';
+import { assessChangeRisk } from './services/changeRisk.js';
 
 await mongoose.connect(process.env.MONGODB_URI);
 const admin = await User.findOneAndUpdate({ email: 'admin@deploytrack.dev' }, { name: 'Alex Morgan', email: 'admin@deploytrack.dev', passwordHash: await bcrypt.hash('DeployTrack2026!', 12), role: 'admin' }, { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true });
@@ -26,17 +27,18 @@ for (const item of [
 }
 const gateway = await Service.findOne({ name: 'API Gateway' });
 if (!(await ChangeRequest.exists({ title: 'Route requests through the new edge pool' }))) {
-  await ChangeRequest.create({
+  const proposal = {
     service: gateway._id,
     title: 'Route requests through the new edge pool',
     summary: 'Move a small percentage of public API traffic to the new edge pool, verify latency and error rate, then continue the rollout if the service remains within its operating thresholds.',
     environment: 'production', category: 'infrastructure', impact: 'moderate', plannedFor: new Date(Date.now() + 2 * 60 * 60 * 1000),
     commitSha: '8b31c4e', controls: { testsPassed: true, stagingVerified: true, monitoringReady: false },
     rollbackPlan: 'Revert the traffic weight to the current edge pool and restore the last stable routing configuration. Confirm request success rate and p95 latency return to baseline before closing the change.',
-    risk: { score: 79, tier: 'high', drivers: ['Targets production', 'Tier 1 service criticality', 'Moderate customer impact', 'Infrastructure change', 'Monitoring plan missing', '1 recent release failure'] },
     status: 'in_review', proposedBy: engineer._id, reviewer: null, reviewNote: '',
     events: [{ type: 'proposed', actor: engineer._id, message: 'Change proposal created.' }, { type: 'submitted', actor: engineer._id, message: 'Submitted for independent review.' }],
-  });
+  };
+  proposal.risk = await assessChangeRisk(proposal, gateway);
+  await ChangeRequest.create(proposal);
 }
 console.log('Seed complete. Demo accounts: admin@deploytrack.dev / engineer@deploytrack.dev (password: DeployTrack2026!)');
 await mongoose.disconnect();
