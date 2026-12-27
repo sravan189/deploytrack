@@ -7,7 +7,7 @@
 - `npm.cmd run build`: passed; Vite produced the production client bundle.
 - The Mongoose `new` option warnings found in the test run were replaced with `returnDocument: 'after'` in the archive route and seed upserts.
 - The overview API indicator now reads `/api/health`, checks on load and every 60 seconds, and displays checking, connected or unavailable state. This was covered by lint and build; there is no dedicated React component test.
-- GitHub CLI authentication and outbound requests from this environment failed, and the live Render endpoint could not be reached from the shell. The current hosted deployment and production database were not freshly verified in this session.
+- The live Render API health endpoint returned HTTP 200 and reported MongoDB connected. The homepage continued serving the previous JavaScript bundle after the GitHub push, so this commit's UI update was not confirmed live. No Render dashboard or deploy-hook access is configured in this environment.
 - A full browser workflow and responsive viewport review were not run in this session.
 
 ## Automated checks run locally
