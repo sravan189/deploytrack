@@ -71,6 +71,10 @@ test('register, release, incident and dashboard workflows persist through MongoD
   assert.equal(serviceList.status, 200);
   assert.equal(serviceList.body.data.length, 1);
   assert.equal(serviceList.body.meta.total, 1);
+  const search = await request(app).get('/api/search?q=Gateway').set(auth);
+  assert.equal(search.status, 200);
+  assert.equal(search.body.data[0].kind, 'service');
+  assert.equal(search.body.data[0].title, 'Gateway API');
 
   const invalidRelease = await request(app).post('/api/deployments').set(auth).send({
     service: serviceId, version: 'v1', environment: 'production',
@@ -123,6 +127,11 @@ test('register, release, incident and dashboard workflows persist through MongoD
   assert.equal(dashboard.body.data.totals.deployments, 1);
   assert.equal(dashboard.body.data.totals.openIncidents, 0);
   assert.equal(dashboard.body.data.deploymentsByEnvironment.production, 1);
+  assert.equal(dashboard.body.data.periodDeployments, 1);
+  assert.equal(dashboard.body.data.changeFailureRate, 100);
+  assert.equal(dashboard.body.data.dailyDeployments.length, 30);
+  assert.equal(dashboard.body.data.productionServices[0].posture, 'attention');
+  assert.notEqual(dashboard.body.data.meanTimeToResolveHours, null);
 
   const storedRelease = await Deployment.findById(deploymentId).lean();
   const storedIncident = await Incident.findById(incidentId).lean();

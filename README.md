@@ -1,17 +1,19 @@
 # DeployTrack
 
-DeployTrack helps small engineering teams keep service releases and incidents connected. It provides a shared record of which version was deployed to which environment, what failed, and which service is affected.
+DeployTrack is a release and incident operations console for engineering teams. It connects service ownership, deployed versions, change provenance, and incident response in one reviewable workflow.
 
 **Live app:** [deploytrack-8v6m.onrender.com](https://deploytrack-8v6m.onrender.com) · **Health:** [API status](https://deploytrack-8v6m.onrender.com/api/health) · **Source:** [GitHub repository](https://github.com/sravan189/deploytrack)
 
 ## Features
 
 - JWT registration, sign-in, one-day sessions, bcrypt password hashing and protected API routes.
-- Service registry with search, filtering, pagination, editing and admin-only archival.
-- Deployment log with semantic version validation, environment filters, duplicate release guard and guarded status transitions.
-- Incident tracking with severity, linked-deployment validation, resolution notes and role-aware status changes.
-- MongoDB aggregation dashboard with success rate, environment totals, incident severity counts and recent deployments.
-- Seed data, request validation, centralized errors, loading/empty/error UI states, responsive layout and REST Client requests.
+- Service catalog with ownership context, technology stack, repository links, search, filters, pagination, editing and admin-only archival.
+- Release register with semantic versions, commit SHA provenance, environment and date filters, duplicate protection and guarded lifecycle transitions.
+- Incident response queue with severity and status filters, direct links to the affected service and release, resolution notes and role-aware actions.
+- Global keyboard search (`Ctrl+K`) across service names, release versions, commit SHAs and incident titles.
+- Command center with 7/30/90-day release trends, change failure rate, mean time to resolve, environment coverage, incident triage and latest production release posture.
+- Shared change log that brings release and incident records together, plus clear loading, empty, error and API connection states.
+- Request validation, centralized errors, responsive layouts and REST Client requests.
 
 ## Technology stack
 
@@ -34,7 +36,7 @@ Node + Express (server :5000)
 
 The four collections use references so deployment and incident histories can grow independently. Service ownership and incident reporter IDs support authorization. A unique compound index enforces one service/environment/version release under concurrent requests.
 
-The assessment scope and acceptance criteria are documented in [`docs/product-spec.md`](docs/product-spec.md). The overview checks `/api/health` and labels the API connection instead of displaying a permanent live badge.
+The assessment scope and acceptance criteria are documented in [`docs/product-spec.md`](docs/product-spec.md). The command center derives operational measures from stored records; its connection state comes from `/api/health`.
 
 ## Requirements and setup
 
@@ -55,9 +57,10 @@ npm test          # backend unit tests
 npm run lint      # ESLint
 npm run build     # production frontend build
 npm run seed      # idempotent demo records
+npm run demo      # isolated MongoDB Memory Server with sample data at :5050
 ```
 
-Open http://localhost:5173. API health is at http://localhost:5000/api/health. For the live demo, create an account from the sign-in page. The seed command creates local demo accounts `admin@deploytrack.dev` and `engineer@deploytrack.dev`, both with password `DeployTrack2026!`; it is not run against the public database. Change or remove these demo credentials before exposing a locally seeded database.
+Open http://localhost:5173. API health is at http://localhost:5000/api/health. For a disposable seeded demo, run `npm run demo` and open http://localhost:5050. Sign in with `admin@deploytrack.dev` and `DeployTrack2026!`. The demo database runs in memory and is separate from Atlas. The standalone `npm run seed` command is for a database you explicitly configured; change the demo password before exposing any seeded database.
 
 ## API
 
@@ -77,7 +80,8 @@ All routes except health and auth require `Authorization: Bearer <token>`.
 | PATCH | `/api/deployments/:id/status` | Guarded status transition |
 | GET/POST | `/api/incidents` | Filter/list and report incident |
 | GET/PATCH/DELETE | `/api/incidents/:id` | Read, update or admin delete |
-| GET | `/api/dashboard/summary` | Aggregated dashboard |
+| GET | `/api/dashboard/summary?days=7\|30\|90` | Aggregated operational dashboard |
+| GET | `/api/search?q=<term>` | Search services, release versions and commit SHAs, and incident titles |
 
 Success responses use `{ success: true, data, meta? }`. Errors use `{ success: false, error: { code, message, details? } }`. Lists default to 10 and cap at 50.
 
@@ -96,17 +100,15 @@ Success responses use `{ success: true, data, meta? }`. Errors use `{ success: f
 
 ## Hosting
 
-### Gemini release notes
-
-The deployment form can polish a draft with Gemini. Enter notes and select **Polish with Gemini** to send the draft, version and environment to Google. Review the result before saving. Set `GEMINI_API_KEY` in the server environment to enable it; `GEMINI_MODEL` optionally overrides the default `gemini-2.5-flash`. Obtain a key from [Google AI Studio](https://aistudio.google.com/apikey). Without a key, the app returns a configuration error. Live Gemini generation is not part of the verified smoke checks.
-
 The included `render.yaml` describes the single Node web service that builds the React client and serves it alongside the Express API. The currently configured service is live at the link above, connected to MongoDB Atlas, and uses `/api/health` as its health check. Its runtime secrets are set in Render and are not committed here. Atlas currently allows Render connections through a broad `0.0.0.0/0` access-list entry because the free Render service has no fixed outbound IP range; the database user is limited to `readWrite` on the `deploytrack` database.
 
 ## Screenshots and demo
 
-The image below is a 1440-pixel-wide screenshot of the updated sign-in screen from the local production build. The live app and API health endpoint are linked above. No demo video is included yet.
+The image below shows the local seeded command center. The walkthrough video demonstrates release recording, incident linking, and the change log.
 
-![DeployTrack sign-in screen preview](docs/screenshots/sign-in-preview.png)
+![DeployTrack command center](docs/screenshots/command-center.png)
+
+[Watch the DeployTrack application demonstration](docs/media/deploytrack-demo.webm)
 
 ## AI development experience (Code0)
 
@@ -129,7 +131,7 @@ I used Code0's Git Tree to inspect the release-filter changes, service-action ch
 ## Submission checklist
 
 1. Run tests, lint, build and manual HTTP workflow against your MongoDB.
-2. Record a short demo video; one live dashboard screenshot is committed. Review the honest Code0 activity log.
+2. Review the [application demonstration](docs/media/deploytrack-demo.webm), command center screenshot and Code0 activity log.
 3. Review the [public repository](https://github.com/sravan189/deploytrack) and [live app](https://deploytrack-8v6m.onrender.com); the health endpoint is [here](https://deploytrack-8v6m.onrender.com/api/health).
 4. Rehearse the implementation decisions in your own words; the interview requires explaining every component.
 

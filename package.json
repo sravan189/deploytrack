@@ -11,6 +11,7 @@
     "build": "npm --workspace client run build",
     "start": "npm --workspace server start",
     "seed": "npm --workspace server run seed",
+    "demo": "node scripts/demo-server.mjs",
     "test": "npm --workspace server test",
     "lint": "npm --workspace server run lint && npm --workspace client run lint",
     "format": "prettier --write ."

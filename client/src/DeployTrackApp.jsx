@@ -1,18 +1,19 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
-  Activity,
   Box,
   CircleAlert,
   Cloud,
-  GitBranch,
   Layers3,
   LogOut,
   Plus,
   Rocket,
   Search,
   ShieldCheck,
+  ActivitySquare,
 } from "lucide-react";
 import "./auth-reference.css";
+import CommandCenter from "./CommandCenter.jsx";
+import ChangeLog from "./ChangeLog.jsx";
 
 const base = import.meta.env.VITE_API_URL || "/api";
 async function call(path, token, options = {}) {
@@ -47,6 +48,7 @@ const initials = (name) =>
     .toUpperCase();
 
 export default function DeployTrackApp() {
+  const globalSearchInput = useRef(null);
   const [apiStatus, setApiStatus] = useState("checking");
   const [session, setSession] = useState(() => {
     try {
@@ -59,8 +61,15 @@ export default function DeployTrackApp() {
     [summary, setSummary] = useState(null),
     [items, setItems] = useState([]),
     [services, setServices] = useState([]),
+    [availableDeployments, setAvailableDeployments] = useState([]),
     [query, setQuery] = useState(""),
+    [globalSearch, setGlobalSearch] = useState(""),
+    [globalResults, setGlobalResults] = useState([]),
+    [globalSearching, setGlobalSearching] = useState(false),
+    [globalOpen, setGlobalOpen] = useState(false),
     [filter, setFilter] = useState(""),
+    [incidentSeverity, setIncidentSeverity] = useState(""),
+    [period, setPeriod] = useState(30),
     [releaseStatus, setReleaseStatus] = useState(""),
     [from, setFrom] = useState(""),
     [to, setTo] = useState(""),
@@ -92,15 +101,17 @@ export default function DeployTrackApp() {
     if (!token) return;
     setError("");
     try {
-      const [stats, serviceList] = await Promise.all([
-        call("/dashboard/summary", token),
+      const [stats, serviceList, deploymentList] = await Promise.all([
+        call(`/dashboard/summary?days=${period}`, token),
         call(
           `/services?limit=50&status=active`,
           token,
         ),
+        call("/deployments?limit=50", token),
       ]);
       setSummary(stats.data);
       setServices(serviceList.data);
+      setAvailableDeployments(deploymentList.data);
       if (page !== "Overview") {
         const params = new URLSearchParams({ page: String(listPage), limit: "10" });
         if (page === "Services") {
@@ -113,6 +124,41 @@ export default function DeployTrackApp() {
           if (from) params.set("from", from);
           if (to) params.set("to", `${to}T23:59:59.999Z`);
         }
+        if (page === "Incidents") {
+          if (filter) params.set("status", filter);
+          if (incidentSeverity) params.set("severity", incidentSeverity);
+        }
+        if (page === "Activity") {
+          const [releases, incidents] = await Promise.all([
+            call("/deployments?limit=50", token),
+            call("/incidents?limit=50", token),
+          ]);
+          const activity = [
+            ...releases.data.map((item) => ({
+              id: `deployment-${item._id}`,
+              kind: "deployment",
+              title: `Release v${item.version}`,
+              subject: item.service?.name || "Service",
+              status: item.status,
+              environment: item.environment,
+              createdAt: item.createdAt,
+              actor: item.deployedBy?.name,
+            })),
+            ...incidents.data.map((item) => ({
+              id: `incident-${item._id}`,
+              kind: "incident",
+              title: item.title,
+              subject: item.service?.name || "Service",
+              status: item.status,
+              severity: item.severity,
+              createdAt: item.createdAt,
+              actor: item.reportedBy?.name,
+            })),
+          ].sort((left, right) => new Date(right.createdAt) - new Date(left.createdAt));
+          setItems(activity);
+          setMeta(null);
+          return;
+        }
         const list = await call(`/${page.toLowerCase()}?${params}`, token);
         setItems(list.data || []);
         setMeta(list.meta);
@@ -123,12 +169,44 @@ export default function DeployTrackApp() {
   };
   useEffect(() => {
     load();
-  }, [token, page, query, filter, listPage, releaseStatus, from, to]);
+  }, [token, page, query, filter, listPage, releaseStatus, from, to, incidentSeverity, period]);
+  useEffect(() => {
+    let active = true;
+    if (!token || globalSearch.trim().length < 2) {
+      setGlobalResults([]);
+      setGlobalSearching(false);
+      return () => { active = false; };
+    }
+    setGlobalSearching(true);
+    const timer = window.setTimeout(async () => {
+      try {
+        const result = await call(`/search?q=${encodeURIComponent(globalSearch.trim())}`, token);
+        if (active) setGlobalResults(result.data || []);
+      } catch {
+        if (active) setGlobalResults([]);
+      } finally {
+        if (active) setGlobalSearching(false);
+      }
+    }, 220);
+    return () => { active = false; window.clearTimeout(timer); };
+  }, [token, globalSearch]);
+  useEffect(() => {
+    const handleShortcut = (event) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        globalSearchInput.current?.focus();
+        setGlobalOpen(true);
+      }
+    };
+    window.addEventListener("keydown", handleShortcut);
+    return () => window.removeEventListener("keydown", handleShortcut);
+  }, []);
   function navigate(next) {
     setPage(next);
     setQuery("");
     setFilter("");
     setReleaseStatus("");
+    setIncidentSeverity("");
     setFrom("");
     setTo("");
     setListPage(1);
@@ -143,11 +221,36 @@ export default function DeployTrackApp() {
     setSession(null);
     localStorage.removeItem("deploytrack-session");
   };
+  const createRecord = (target) => {
+    navigate(target);
+    setEditing(null);
+    setError("");
+    setModal(true);
+  };
+  const openSearchResult = (result) => {
+    setGlobalOpen(false);
+    setGlobalSearch("");
+    if (result.kind === "service") {
+      navigate("Services");
+      setQuery(result.title);
+    } else if (result.kind === "deployment") {
+      navigate("Deployments");
+      setFilter(result.environment);
+      setReleaseStatus(result.status);
+    } else {
+      navigate("Incidents");
+      setFilter(result.status);
+      setIncidentSeverity(result.severity);
+    }
+  };
   async function save(e) {
     e.preventDefault();
     setBusy(true);
     setError("");
-    const values = Object.fromEntries(new FormData(e.currentTarget));
+    const values = Object.fromEntries([...new FormData(e.currentTarget)].filter(([, value]) => value !== ""));
+    if (typeof values.techStack === "string") {
+      values.techStack = values.techStack.split(",").map((item) => item.trim()).filter(Boolean);
+    }
     try {
       await call(`/${page.toLowerCase()}${editing ? `/${editing._id}` : ""}`, token, {
         method: editing ? "PATCH" : "POST",
@@ -182,26 +285,11 @@ export default function DeployTrackApp() {
   }
   if (!session) return <Login onLogin={login} />;
   const nav = [
-    ["Overview", Layers3],
-    ["Services", Box],
-    ["Deployments", Rocket],
-    ["Incidents", CircleAlert],
-  ];
-  const cards = [
-    ["Active services", summary?.totals.services ?? "—", Box, "violet"],
-    ["Deployments", summary?.totals.deployments ?? "—", Rocket, "blue"],
-    [
-      "Success rate",
-      `${summary?.deploymentSuccessRate ?? "—"}%`,
-      Activity,
-      "green",
-    ],
-    [
-      "Open incidents",
-      summary?.totals.openIncidents ?? "—",
-      CircleAlert,
-      "orange",
-    ],
+    ["Command center", "Overview", Layers3],
+    ["Services", "Services", Box],
+    ["Deployments", "Deployments", Rocket],
+    ["Incidents", "Incidents", CircleAlert],
+    ["Change log", "Activity", ActivitySquare],
   ];
   return (
     <div className="shell">
@@ -212,20 +300,15 @@ export default function DeployTrackApp() {
           </span>
           deploy<span>track</span>
         </a>
-        <div className="workspace-chip">
-          <div className="workspace-logo">W</div>
-          <span>
-            <b>My Workspace</b>
-            <small>Engineering workspace</small>
-          </span>
-        </div>
-        <div className="nav-label">WORKSPACE</div>
+        <div className="sidebar-section-label">OPERATIONS</div>
         <nav>
-          {nav.map(([label, Icon]) => (
+          {nav.map(([label, target, Icon]) => (
             <button
               key={label}
-              onClick={() => navigate(label)}
-              className={page === label ? "active" : ""}
+              onClick={() => navigate(target)}
+              className={page === target ? "active" : ""}
+              title={label}
+              aria-label={label}
             >
               <Icon size={17} />
               {label}
@@ -238,16 +321,6 @@ export default function DeployTrackApp() {
           ))}
         </nav>
         <div className="sidebar-bottom">
-          <div className="uptime">
-            <span>
-              <ShieldCheck size={16} />
-            </span>
-            <b>Delivery status</b>
-            <small>Tracking all service releases</small>
-            <div className="uptime-line">
-              <i />
-            </div>
-          </div>
           <div className="profile">
             <span className="profile-avatar">
               {initials(session.user.name)}
@@ -264,202 +337,40 @@ export default function DeployTrackApp() {
       </aside>
       <main className="main">
         <header className="topbar">
-          <div className="crumb">
-            <span>Workspace</span>
-            <i>/</i>
-            <b>{page}</b>
-            <span className={`live-label ${apiStatus}`}>
-              <i />
-              {apiStatus === "checking"
-                ? "CHECKING API"
-                : apiStatus === "connected"
-                  ? "API CONNECTED"
-                  : "API UNAVAILABLE"}
-            </span>
+          <div className="global-search-wrap">
+            <Search size={16} />
+            <input ref={globalSearchInput} aria-label="Search services, releases, and incidents" placeholder="Search services, releases, incidents" value={globalSearch} onChange={(event) => { setGlobalSearch(event.target.value); setGlobalOpen(true); }} onFocus={() => setGlobalOpen(true)} onKeyDown={(event) => { if (event.key === "Escape") setGlobalOpen(false); if (event.key === "Enter" && globalResults[0]) openSearchResult(globalResults[0]); }} />
+            <kbd>Ctrl K</kbd>
+            {globalOpen && globalSearch.trim().length >= 2 && <div className="global-search-results" role="listbox" aria-label="Search results">
+              {globalSearching ? <div className="search-feedback">Searching records…</div> : globalResults.length ? globalResults.map((result) => <button key={`${result.kind}-${result.id}`} onMouseDown={(event) => event.preventDefault()} onClick={() => openSearchResult(result)}><span className={`search-result-icon ${result.kind}`}>{result.kind === "service" ? <Box size={15} /> : result.kind === "deployment" ? <Rocket size={15} /> : <CircleAlert size={15} />}</span><span><b>{result.title}</b><small>{result.detail}</small></span><em>{result.kind}</em></button>) : <div className="search-feedback">No matching records</div>}
+            </div>}
           </div>
           <div className="top-actions">
-            {new Date().toLocaleDateString([], {
-              weekday: "short",
-              month: "short",
-              day: "numeric",
-            })}
+            <span className={`connection-state ${apiStatus}`} title={apiStatus === "connected" ? "API and database connected" : apiStatus === "checking" ? "Checking API and database" : "API unavailable"}><i />{apiStatus === "checking" ? "Checking connection" : apiStatus === "connected" ? "Connected" : "API unavailable"}</span>
             <span className="top-avatar">{initials(session.user.name)}</span>
           </div>
         </header>
         <div className="content">
-          <section className="welcome-banner">
-            <div className="banner-grid" />
-            <div className="welcome-copy">
-              <span className="overline">
-                <GitBranch size={13} /> DELIVERY OVERVIEW
-              </span>
-              <h1>
-                Keep every release
-                <br />
-                <em>in perspective.</em>
-              </h1>
-              <p>
-                A clear picture of what’s running, what shipped, and what needs
-                a closer look.
-              </p>
-              <button
-                className="primary"
-                onClick={() => {
-                  navigate("Deployments");
-                  setEditing(null);
-                  setModal(true);
-                }}
-              >
-                <Plus size={16} /> Record a deployment <span>→</span>
-              </button>
-            </div>
-            <div className="banner-art">
-              <div className="banner-ring ring-one" />
-              <div className="banner-ring ring-two" />
-              <div className="rocket-glass">
-                <Rocket size={49} />
-                <span>
-                  <i />
-                </span>
-              </div>
-              <small>
-                <i /> RELEASE PIPELINE READY
-              </small>
-            </div>
-          </section>
+          {error && <div className="list-error" role="alert">{error}<button onClick={load}>Retry</button></div>}
           {page === "Overview" ? (
-            <>
-              <section className="metric-grid">
-                {cards.map(([label, value, Icon, color], i) => (
-                  <article
-                    className="metric"
-                    key={label}
-                    style={{ "--order": i }}
-                  >
-                    <div className="metric-head">
-                      <span>{label}</span>
-                      <i className={color}>
-                        <Icon size={16} />
-                      </i>
-                    </div>
-                    <strong>
-                      {String(value).padStart(
-                        typeof value === "number" ? 2 : 0,
-                        "0",
-                      )}
-                    </strong>
-                    <div className="metric-foot">
-                      <span>
-                        {label === "Open incidents"
-                          ? "Awaiting resolution"
-                          : label === "Active services"
-                            ? "Current catalog"
-                            : label === "Deployments"
-                              ? "Across all environments"
-                              : "Successful releases"}
-                      </span>
-                    </div>
-                  </article>
-                ))}
-              </section>
-              <section className="panel recent-panel">
-                <header className="panel-header">
-                  <div>
-                    <span className="overline">LATEST ACTIVITY</span>
-                    <h2>Recent deployments</h2>
-                  </div>
-                  <button
-                    className="text-action"
-                    onClick={() => {
-                      setQuery("");
-                      navigate("Deployments");
-                    }}
-                  >
-                    All deployments →
-                  </button>
-                </header>
-              <DeployTable rows={summary?.recentDeployments || []} onStatus={advanceDeployment} />
-                <header className="panel-header">
-                  <div>
-                    <span className="overline">INCIDENT RESPONSE</span>
-                    <h2>Open incidents by severity</h2>
-                  </div>
-                </header>
-                <div className="severity-list">
-                  {["critical", "high", "medium", "low"].map((key) => (
-                    <div className="severity-row" key={key}>
-                      <span className={`severity-dot dot-${key}`} />
-                      <span>{key[0].toUpperCase() + key.slice(1)}</span>
-                      <b>{summary?.openIncidentsBySeverity?.[key] ?? 0}</b>
-                    </div>
-                  ))}
-                </div>
-              </section>
-            </>
+            <CommandCenter summary={summary} period={period} onPeriodChange={setPeriod} onCreate={createRecord} />
+          ) : page === "Activity" ? (
+            <ChangeLog rows={items} />
           ) : (
-            <section className="panel listing-panel">
-              <header className="panel-header list-header">
-                <div>
-                  <span className="overline">
-                    {page.toUpperCase()} REGISTRY
-                  </span>
-                  <h2>{page}</h2>
-                </div>
-                <div className="list-actions">
-                  {page === "Services" && <label className="list-search">
-                    <Search size={15} />
-                    <input
-                      placeholder={`Search ${page.toLowerCase()}...`}
-                      value={query}
-                      onChange={(event) => { setQuery(event.target.value); setListPage(1); }}
-                    />
-                  </label>}
-                  {(page === "Services" || page === "Deployments") && <select aria-label={page === "Services" ? "Filter service status" : "Filter environment"} value={filter} onChange={e => { setFilter(e.target.value); setListPage(1); }}>
-                    <option value="">{page === "Services" ? "Active services" : "All environments"}</option>
-                    {(page === "Services" ? ["active", "archived"] : ["dev", "staging", "production"]).map(value => <option key={value} value={value}>{value}</option>)}
-                  </select>}
-                  <button
-                    className="primary"
-                    onClick={() => {
-                      setError("");
-                      setEditing(null);
-                      setModal(true);
-                    }}
-                  >
-                    <Plus size={15} /> New {page.slice(0, -1).toLowerCase()}
-                  </button>
+            <section className="records-surface">
+              <header className="records-heading">
+                <div><span className="eyebrow">OPERATIONS REGISTER</span><h2>{page}</h2><p>{page === "Services" ? "Ownership and production posture for active systems." : page === "Deployments" ? "Versioned changes across development, staging, and production." : "Triage and resolve service-impacting events."}</p></div>
+                <div className="records-actions">
+                  {page === "Services" && <label className="list-search"><Search size={16} /><input aria-label="Search services" placeholder="Search services" value={query} onChange={(event) => { setQuery(event.target.value); setListPage(1); }} /></label>}
+                  {(page === "Services" || page === "Deployments" || page === "Incidents") && <select aria-label={page === "Services" ? "Filter service status" : page === "Deployments" ? "Filter environment" : "Filter incident status"} value={filter} onChange={(event) => { setFilter(event.target.value); setListPage(1); }}><option value="">{page === "Services" ? "Active services" : page === "Deployments" ? "All environments" : "All statuses"}</option>{(page === "Services" ? ["active", "archived"] : page === "Deployments" ? ["dev", "staging", "production"] : ["open", "investigating", "resolved"]).map((value) => <option key={value} value={value}>{value}</option>)}</select>}
+                  {page === "Incidents" && <select aria-label="Filter incident severity" value={incidentSeverity} onChange={(event) => { setIncidentSeverity(event.target.value); setListPage(1); }}><option value="">All severities</option>{["critical", "high", "medium", "low"].map((value) => <option key={value} value={value}>{value}</option>)}</select>}
+                  <button className="button button-primary" onClick={() => createRecord(page)}><Plus size={16} /> New {page === "Services" ? "service" : page === "Deployments" ? "release" : "incident"}</button>
                 </div>
               </header>
-              {error && (
-                <div className="list-error">
-                  {error}
-                  <button onClick={load}>Retry</button>
-                </div>
-              )}
-              {page === "Deployments" && <div className="release-filters">
-                <label>Status <select value={releaseStatus} onChange={e => { setReleaseStatus(e.target.value); setListPage(1); }}>
-                  <option value="">All statuses</option>
-                  {["pending", "success", "failed", "rolled_back"].map(value => <option key={value} value={value}>{value}</option>)}
-                </select></label>
-                <label>From <input type="date" value={from} max={to || undefined} onChange={e => { setFrom(e.target.value); setListPage(1); }} /></label>
-                <label>To <input type="date" value={to} min={from || undefined} onChange={e => { setTo(e.target.value); setListPage(1); }} /></label>
-                {(releaseStatus || from || to) && <button onClick={() => { setReleaseStatus(""); setFrom(""); setTo(""); setListPage(1); }}>Clear</button>}
-              </div>}
-            {page === "Deployments" ? (
-              <DeployTable rows={items} onStatus={advanceDeployment} />
-              ) : page === "Services" ? (
-                <ServiceTable rows={items} onEdit={row => { setEditing(row); setError(""); setModal(true); }} onArchive={session.user.role === "admin" ? archiveService : null} />
-              ) : (
-              <IncidentTable rows={items} onStatus={advanceIncident} />
-              )}
-              {meta && <div className="pagination"><button disabled={listPage <= 1} onClick={() => setListPage(p => p - 1)}>Previous</button><span>Page {listPage} of {Math.max(meta.totalPages, 1)}</span><button disabled={listPage >= meta.totalPages} onClick={() => setListPage(p => p + 1)}>Next</button></div>}
+              {page === "Deployments" && <div className="release-filters"><label>Status <select value={releaseStatus} onChange={(event) => { setReleaseStatus(event.target.value); setListPage(1); }}><option value="">All statuses</option>{["pending", "success", "failed", "rolled_back"].map((value) => <option key={value} value={value}>{value}</option>)}</select></label><label>From <input type="date" value={from} max={to || undefined} onChange={(event) => { setFrom(event.target.value); setListPage(1); }} /></label><label>To <input type="date" value={to} min={from || undefined} onChange={(event) => { setTo(event.target.value); setListPage(1); }} /></label>{(releaseStatus || from || to) && <button onClick={() => { setReleaseStatus(""); setFrom(""); setTo(""); setListPage(1); }}>Clear filters</button>}</div>}
+              {page === "Deployments" ? <DeployTable rows={items} onStatus={advanceDeployment} /> : page === "Services" ? <ServiceTable rows={items} onEdit={(row) => { setEditing(row); setError(""); setModal(true); }} onArchive={session.user.role === "admin" ? archiveService : null} /> : <IncidentTable rows={items} onStatus={advanceIncident} />}
+              {meta && <div className="pagination"><span>{meta.total} records</span><div><button disabled={listPage <= 1} onClick={() => setListPage((value) => value - 1)}>Previous</button><span>Page {listPage} of {Math.max(meta.totalPages, 1)}</span><button disabled={listPage >= meta.totalPages} onClick={() => setListPage((value) => value + 1)}>Next</button></div></div>}
             </section>
-          )}
-          {error && page === "Overview" && (
-            <div className="list-error">
-              {error}
-              <button onClick={load}>Retry</button>
-            </div>
           )}
           <footer className="page-footer">
             <span>
@@ -467,7 +378,7 @@ export default function DeployTrackApp() {
             </span>
             <span>Release history, kept clear and connected.</span>
             <span className="footer-health">
-              <i /> API ready
+              <i /> {apiStatus === "connected" ? "API connected" : apiStatus === "checking" ? "Checking API" : "API unavailable"}
             </span>
           </footer>
         </div>
@@ -519,6 +430,12 @@ export default function DeployTrackApp() {
                     defaultValue={editing?.description || ""}
                     placeholder="What does this service do?"
                   />
+                  <Field
+                    label="Technology stack"
+                    name="techStack"
+                    defaultValue={editing?.techStack?.join(", ") || ""}
+                    placeholder="Node.js, MongoDB, React"
+                  />
                 </>
               ) : page === "Deployments" ? (
                 <>
@@ -535,39 +452,23 @@ export default function DeployTrackApp() {
                     pattern="\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?"
                     placeholder="1.2.3"
                   />
+                  <Field
+                    label="Commit SHA (optional)"
+                    name="commitSha"
+                    pattern="[a-fA-F0-9]{7,40}"
+                    minLength="7"
+                    maxLength="40"
+                    placeholder="7 to 40 character commit hash"
+                  />
                   <Select
                     label="Environment"
                     name="environment"
                     options={["dev", "staging", "production"]}
                   />
-                  <ReleaseNotes token={token} />
+                  <TextAreaField label="Release notes" name="notes" maxLength="1000" placeholder="Scope, risk, and verification details" />
                 </>
               ) : (
-                <>
-                  <Select
-                    label="Service"
-                    name="service"
-                    rows={services}
-                    required
-                  />
-                  <Field
-                    label="Incident title"
-                    name="title"
-                    required
-                    minLength="3"
-                    placeholder="What needs attention?"
-                  />
-                  <Select
-                    label="Severity"
-                    name="severity"
-                    options={["low", "medium", "high", "critical"]}
-                  />
-                  <Field
-                    label="Description"
-                    name="description"
-                    placeholder="Describe the impact"
-                  />
-                </>
+                <IncidentFields services={services} deployments={availableDeployments} />
               )}
               {error && <div className="auth-error">{error}</div>}
               <footer>
@@ -622,7 +523,7 @@ function Login({ onLogin }) {
           deploy<span>track</span>
         </a>
         <div className="auth-kicker">RELEASES, WITHOUT THE GUESSWORK</div>
-        <h1>{register ? "Create your workspace" : "Welcome back"}</h1>
+        <h1>{register ? "Create your account" : "Welcome back"}</h1>
         <p>
           {register
             ? "Start tracking every release and incident."
@@ -686,6 +587,30 @@ function Field({ label, ...props }) {
     </label>
   );
 }
+function TextAreaField({ label, ...props }) {
+  return (
+    <label className="form-field">
+      {label}
+      <textarea {...props} rows={4} />
+    </label>
+  );
+}
+function IncidentFields({ services, deployments }) {
+  const [serviceId, setServiceId] = useState(services[0]?._id || "");
+  useEffect(() => {
+    if (!services.some((service) => service._id === serviceId)) setServiceId(services[0]?._id || "");
+  }, [services, serviceId]);
+  const related = deployments.filter((deployment) => (deployment.service?._id || deployment.service) === serviceId);
+  return (
+    <>
+      <label className="form-field">Service<select name="service" required value={serviceId} onChange={(event) => setServiceId(event.target.value)}><option value="" disabled>Select a service</option>{services.map((service) => <option key={service._id} value={service._id}>{service.name}</option>)}</select></label>
+      <label className="form-field">Related deployment <select name="relatedDeployment"><option value="">No deployment linked</option>{related.map((deployment) => <option key={deployment._id} value={deployment._id}>v{deployment.version} · {deployment.environment} · {deployment.status}</option>)}</select></label>
+      <Field label="Incident title" name="title" required minLength="3" maxLength="120" placeholder="What needs attention?" />
+      <Select label="Severity" name="severity" options={["critical", "high", "medium", "low"]} />
+      <TextAreaField label="Impact and context" name="description" maxLength="2000" placeholder="Who is affected? What changed?" />
+    </>
+  );
+}
 function Select({ label, name, rows, options, required }) {
   return (
     <label className="form-field">
@@ -698,37 +623,6 @@ function Select({ label, name, rows, options, required }) {
         ))}
       </select>
     </label>
-  );
-}
-function ReleaseNotes({ token }) {
-  const [notes, setNotes] = useState("");
-  const [working, setWorking] = useState(false);
-  const [message, setMessage] = useState("");
-  async function draft(event) {
-    const form = event.currentTarget.form;
-    setWorking(true);
-    setMessage("");
-    try {
-      const result = await call("/deployments/draft-notes", token, {
-        method: "POST",
-        body: JSON.stringify({ version: form.elements.version.value, environment: form.elements.environment.value, notes }),
-      });
-      setNotes(result.data.notes);
-      setMessage("Draft ready. Review it before saving.");
-    } catch (err) {
-      setMessage(err.message);
-    } finally {
-      setWorking(false);
-    }
-  }
-  return (
-    <div>
-      <label>Notes<input name="notes" value={notes} onChange={e => setNotes(e.target.value)} maxLength={1000} placeholder="Release notes (optional)" /></label>
-      <button type="button" className="secondary" onClick={draft} disabled={!notes.trim() || working}>
-        {working ? "Drafting…" : "Polish with Gemini"}
-      </button>
-      {message && <small role="status">{message}</small>}
-    </div>
   );
 }
 function DeployTable({ rows, onStatus }) {

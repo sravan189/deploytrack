@@ -12,6 +12,7 @@ import authRoutes from './routes/auth.js';
 import serviceRoutes from './routes/services.js';
 import deploymentRoutes from './routes/deployments.js';
 import dashboardRoutes from './routes/dashboard.js';
+import searchRoutes from './routes/search.js';
 import { requireAuth } from './middleware/auth.js';
 import { errorHandler, notFound } from './middleware/errors.js';
 
@@ -32,6 +33,7 @@ app.use('/api/services', requireAuth, serviceRoutes);
 app.use('/api/deployments', requireAuth, deploymentRoutes);
 app.use('/api/incidents', requireAuth, incidentRoutes);
 app.use('/api/dashboard', requireAuth, dashboardRoutes);
+app.use('/api/search', requireAuth, searchRoutes);
 if (process.env.NODE_ENV === 'production') {
   const clientDist = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../client/dist');
   app.use(express.static(clientDist));

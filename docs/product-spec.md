@@ -20,6 +20,8 @@ Authorization is enforced by the API. Hiding or showing a UI control is not a se
 4. Report an incident against a service and optionally link a deployment from that same service.
 5. Move an incident from open to investigating to resolved, with resolution notes required.
 6. Search and filter registries, inspect recent activity, and use pagination for longer histories.
+7. Find a service, release version, commit SHA or incident title from global search and jump to its register.
+8. Review release volume and service posture over a selected 7, 30 or 90 day window.
 
 ## Acceptance criteria
 
@@ -27,7 +29,11 @@ Authorization is enforced by the API. Hiding or showing a UI control is not a se
 - Service, deployment and incident records persist in MongoDB and are scoped to authorized users.
 - A duplicate service name or duplicate service/environment/version release is rejected, including concurrent duplicate release writes.
 - Invalid lifecycle changes are rejected; an incident cannot link to a deployment belonging to another service.
-- The dashboard totals and activity list come from stored records. Its connection indicator reflects the API health endpoint and reports checking, connected or unavailable.
+- A release records its semantic version, environment, commit SHA and human-written notes; an incident can link to a deployment of its selected service.
+- Global search returns matching services, release versions or commit SHAs, and incident titles. Selecting a result opens its register with matching filters.
+- The command center calculates release volume, change failure rate, resolution time, environment coverage, incident queue and latest production posture from stored records.
+- The change log combines release and incident records with their current status. Its activity is not presented as a full audit trail.
+- The API connection indicator reflects `/api/health` and reports checking, connected or unavailable.
 - Loading, empty and failure states are understandable, and the main workflows remain usable on narrow screens.
 - README setup steps, automated checks, screenshots and known limitations match what has actually been verified.
 
@@ -47,11 +53,11 @@ The browser owns presentation and form state. Express owns input validation, aut
 
 ## Design direction
 
-Use a restrained operations-console layout: clear hierarchy, compact but readable tables, status colors that agree with release and incident state, and responsive navigation. State labels must describe observed data. In particular, the API indicator must come from `/api/health`; the dashboard must not present a live state while the API is unavailable.
+Use a restrained operations-console layout: clear hierarchy, compact but readable tables, status colors that agree with release and incident state, responsive navigation and keyboard-accessible global search. Avoid placeholder company names and decorative status claims. State labels must describe observed data. In particular, the API indicator must come from `/api/health`; the dashboard must not present a live state while the API is unavailable.
 
 ## Scope boundaries
 
-This assessment version does not include deployment-provider webhooks, notifications, tenant isolation, uploads, real-time collaboration or a refresh-token system. Gemini note polishing is optional and must not block normal deployment recording.
+This assessment version does not include deployment-provider webhooks, notifications, tenant isolation, uploads, real-time collaboration or a refresh-token system.
 
 ## Verification plan
 
