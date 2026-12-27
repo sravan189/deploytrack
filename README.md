@@ -93,7 +93,7 @@ Protected routes require `Authorization: Bearer <token>`.
 
 [Desktop change-control view](docs/screenshots/change-control.png) · [Mobile command center](docs/screenshots/command-center-mobile.png)
 
-[Watch the application demonstration](docs/media/deploytrack-demo.webm)
+[Watch the 14-scene application workflow demonstration](docs/media/deploytrack-demo.webm). It covers the command center, global search, service catalog, change proposal and risk review, approval, release recording, incident response, operations history, and the desktop/mobile layouts.
 
 ## Code0 development experience
 
