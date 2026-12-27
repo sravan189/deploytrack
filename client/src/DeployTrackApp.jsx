@@ -311,7 +311,7 @@ export default function DeployTrackApp() {
   return (
     <div className="shell">
       <aside className="sidebar">
-        <a className="brand">
+        <a className="brand" aria-label="DeployTrack">
           <span className="brand-icon">
             <Cloud size={19} />
           </span>
