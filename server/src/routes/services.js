@@ -32,7 +32,7 @@ router.patch('/:id', asyncHandler(async (req, res) => {
   Object.assign(service, body); await service.save(); res.json({ success: true, data: service });
 }));
 router.patch('/:id/archive', requireRole('admin'), asyncHandler(async (req, res) => {
-  const service = await Service.findByIdAndUpdate(req.params.id, { status: 'archived' }, { new: true, runValidators: true });
+  const service = await Service.findByIdAndUpdate(req.params.id, { status: 'archived' }, { returnDocument: 'after', runValidators: true });
   if (!service) return res.status(404).json({ success: false, error: { code: 'NOT_FOUND', message: 'Service not found.' } });
   res.json({ success: true, data: service });
 }));

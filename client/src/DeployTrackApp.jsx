@@ -47,6 +47,7 @@ const initials = (name) =>
     .toUpperCase();
 
 export default function DeployTrackApp() {
+  const [apiStatus, setApiStatus] = useState("checking");
   const [session, setSession] = useState(() => {
     try {
       return JSON.parse(localStorage.getItem("deploytrack-session"));
@@ -70,6 +71,23 @@ export default function DeployTrackApp() {
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   const token = session?.token;
+  useEffect(() => {
+    let active = true;
+    async function checkApi() {
+      try {
+        const result = await call("/health");
+        if (active) setApiStatus(result.data?.status === "ok" ? "connected" : "unavailable");
+      } catch {
+        if (active) setApiStatus("unavailable");
+      }
+    }
+    checkApi();
+    const timer = window.setInterval(checkApi, 60_000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, []);
   const load = async () => {
     if (!token) return;
     setError("");
@@ -250,8 +268,13 @@ export default function DeployTrackApp() {
             <span>Workspace</span>
             <i>/</i>
             <b>{page}</b>
-            <span className="live-label">
-              <i /> LIVE
+            <span className={`live-label ${apiStatus}`}>
+              <i />
+              {apiStatus === "checking"
+                ? "CHECKING API"
+                : apiStatus === "connected"
+                  ? "API CONNECTED"
+                  : "API UNAVAILABLE"}
             </span>
           </div>
           <div className="top-actions">
@@ -328,10 +351,13 @@ export default function DeployTrackApp() {
                     <div className="metric-foot">
                       <span>
                         {label === "Open incidents"
-                          ? "Needs review"
-                          : "Tracking live"}
+                          ? "Awaiting resolution"
+                          : label === "Active services"
+                            ? "Current catalog"
+                            : label === "Deployments"
+                              ? "Across all environments"
+                              : "Successful releases"}
                       </span>
-                      <span>this workspace</span>
                     </div>
                   </article>
                 ))}

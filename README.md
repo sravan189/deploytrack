@@ -34,6 +34,8 @@ Node + Express (server :5000)
 
 The four collections use references so deployment and incident histories can grow independently. Service ownership and incident reporter IDs support authorization. A unique compound index enforces one service/environment/version release under concurrent requests.
 
+The assessment scope and acceptance criteria are documented in [`docs/product-spec.md`](docs/product-spec.md). The overview checks `/api/health` and labels the API connection instead of displaying a permanent live badge.
+
 ## Requirements and setup
 
 - Node.js 20 or newer and npm.
@@ -90,7 +92,7 @@ Success responses use `{ success: true, data, meta? }`. Errors use `{ success: f
 
 ## Testing and debugging
 
-`npm test` runs 27 Node test-runner checks. Eight Supertest route tests use controlled model stubs for permission and validation cases. Two additional Supertest workflows use MongoDB Memory Server (MongoDB 7.0.14) to verify registration, authentication, case-insensitive service uniqueness, release creation and duplicate protection, deployment transitions, incident resolution, dashboard aggregation, and role checks against a real disposable MongoDB process. The first run downloads the MongoDB test binary. The full manual browser checklist remains separate in [`docs/test-report.md`](docs/test-report.md). `npm run lint` and `npm run build` pass locally. Use [`docs/api.http`](docs/api.http) for repeatable manual HTTP checks.
+`npm test` runs 27 Node test-runner checks. Eight Supertest route tests use controlled model stubs for permission and validation cases. Two additional Supertest workflows use MongoDB Memory Server (MongoDB 7.0.14) to verify registration, authentication, case-insensitive service uniqueness, release creation and duplicate protection, deployment transitions, incident resolution, dashboard aggregation, and role checks against a real disposable MongoDB process. The first run downloads the MongoDB test binary. The full manual browser checklist remains separate in [`docs/test-report.md`](docs/test-report.md). On 2026-12-27, tests, lint and production build passed locally. Use [`docs/api.http`](docs/api.http) for repeatable manual HTTP checks.
 
 ## Hosting
 
