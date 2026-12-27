@@ -5,4 +5,5 @@ client/dist/
 !.env.example
 coverage/
 work/
+.tmp/
 .DS_Store
