@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
-import { AlertTriangle, ArrowUpRight, CircleCheck, GitCommitHorizontal, ShieldCheck } from "lucide-react";
+import { AlertTriangle, ArrowUpRight, CircleCheck, Download, GitCommitHorizontal, ShieldCheck } from "lucide-react";
+import { downloadActivityCsv } from "./activityExport.js";
 
 const when = (value) => new Date(value).toLocaleString([], {
   month: "short",
@@ -16,8 +17,18 @@ export default function ChangeLog({ rows }) {
     <section className="records-surface change-log-surface">
       <header className="records-heading">
         <div><span className="eyebrow">RECORDED ENGINEERING ACTIVITY</span><h2>Operations history</h2><p>Release outcomes, change decisions, and incidents across your services.</p></div>
-        <div className="activity-filter" role="group" aria-label="Filter operations history">
-          {[{ id: "all", label: "All activity" }, { id: "change", label: "Change reviews" }, { id: "deployment", label: "Releases" }, { id: "incident", label: "Incidents" }].map((option) => <button key={option.id} className={kind === option.id ? "selected" : ""} onClick={() => setKind(option.id)}>{option.label}</button>)}
+        <div className="activity-toolbar">
+          <div className="activity-filter" role="group" aria-label="Filter operations history">
+            {[{ id: "all", label: "All activity" }, { id: "change", label: "Change reviews" }, { id: "deployment", label: "Releases" }, { id: "incident", label: "Incidents" }].map((option) => <button key={option.id} className={kind === option.id ? "selected" : ""} onClick={() => setKind(option.id)}>{option.label}</button>)}
+          </div>
+          <button
+            className="button button-secondary activity-export"
+            disabled={!filtered.length}
+            onClick={() => downloadActivityCsv(filtered)}
+            aria-label={`Export ${filtered.length} visible activity records as CSV`}
+          >
+            <Download size={14} /> Export CSV
+          </button>
         </div>
       </header>
       {filtered.length ? (

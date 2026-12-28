@@ -60,6 +60,11 @@ test('register, release, incident and dashboard workflows persist through MongoD
   assert.equal(currentUser.status, 200);
   assert.equal(currentUser.body.data.user.email, 'integration@example.test');
 
+  const emptyDashboard = await request(app).get('/api/dashboard/summary').set(auth);
+  assert.equal(emptyDashboard.status, 200);
+  assert.equal(emptyDashboard.body.data.completedReleases, 0);
+  assert.equal(emptyDashboard.body.data.changeFailureRate, null);
+
   const service = await request(app).post('/api/services').set(auth).send({
     name: 'Gateway API', description: 'Public request gateway', ownerTeam: 'Platform Engineering', criticality: 'tier1', availabilityTarget: 99.95, techStack: ['Node.js', 'MongoDB'],
   });
@@ -158,8 +163,10 @@ test('register, release, incident and dashboard workflows persist through MongoD
   assert.equal(dashboard.body.data.deploymentsByEnvironment.production, 1);
   assert.equal(dashboard.body.data.periodDeployments, 1);
   assert.equal(dashboard.body.data.changeFailureRate, 100);
+  assert.equal(dashboard.body.data.completedReleases, 1);
   assert.equal(dashboard.body.data.dailyDeployments.length, 30);
   assert.equal(dashboard.body.data.productionServices[0].posture, 'attention');
+  assert.ok(dashboard.body.data.productionServices[0].lastActivityAt);
   assert.notEqual(dashboard.body.data.meanTimeToResolveHours, null);
 
   const storedRelease = await Deployment.findById(deploymentId).lean();

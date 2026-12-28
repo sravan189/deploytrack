@@ -13,7 +13,7 @@
     "seed": "npm --workspace server run seed",
     "demo": "node scripts/demo-server.mjs",
     "deploy:render": "node scripts/deploy-render.mjs",
-    "test": "npm --workspace server test",
+    "test": "npm --workspace server test && npm --workspace client test",
     "lint": "npm --workspace server run lint && npm --workspace client run lint",
     "format": "prettier --write ."
   },

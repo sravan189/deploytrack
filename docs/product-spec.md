@@ -8,7 +8,7 @@ DeployTrack is a release governance and reliability workbench for software teams
 
 - **Engineer:** owns services, proposes changes, records releases, and reports incidents.
 - **Reviewer (admin role in this assessment build):** reviews a proposed change, records an approval or requests changes, and can administer service records.
-- **Operations lead:** uses the command center, change queue, service posture, incident response, and operational history to prioritize work.
+- **Operations lead:** uses the command center, change queue, recorded production release outcomes, incident response, and operational history to prioritize work.
 
 The backend enforces permissions. UI role controls only reflect those rules.
 
@@ -21,6 +21,7 @@ The backend enforces permissions. UI role controls only reflect those rules.
 5. Record the resulting deployment and connect any incident to the affected service and release.
 6. Review service production posture, change failure rate, incident queue, and release activity from the command center.
 7. Search records and inspect the operational history without presenting the history as a compliance-certified audit system.
+8. Export the currently filtered operations history as a portable CSV for review and reporting.
 
 ## Change review rules
 

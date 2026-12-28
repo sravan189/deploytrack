@@ -52,12 +52,19 @@ router.get('/summary', asyncHandler(async (req, res) => {
   const productionServices = activeServices.map(service => {
     const release = latestByService.get(String(service._id));
     const posture = !release ? 'unknown' : release.status === 'success' ? 'operational' : release.status === 'pending' ? 'deploying' : 'attention';
-    return { _id: service._id, name: service.name, version: release?.version || null, status: release?.status || null, posture, createdAt: release?.createdAt || null };
+    return {
+      _id: service._id,
+      name: service.name,
+      version: release?.version || null,
+      status: release?.status || null,
+      posture,
+      lastActivityAt: release?.finishedAt || release?.startedAt || release?.createdAt || null,
+    };
   });
 
   const outcomeCounts = Object.fromEntries(outcomes.map(row => [row._id, row.count]));
-  const completedChanges = Object.values(outcomeCounts).reduce((sum, count) => sum + count, 0);
-  const failedChanges = (outcomeCounts.failed || 0) + (outcomeCounts.rolled_back || 0);
+  const completedReleases = Object.values(outcomeCounts).reduce((sum, count) => sum + count, 0);
+  const failedReleases = (outcomeCounts.failed || 0) + (outcomeCounts.rolled_back || 0);
   const dateCounts = new Map(dailyRows.map(row => [row._id, row.count]));
   const dailyDeployments = Array.from({ length: days }, (_, index) => {
     const day = new Date();
@@ -73,8 +80,9 @@ router.get('/summary', asyncHandler(async (req, res) => {
       periodDays: days,
       totals: { services, deployments: allDeployments, openIncidents, pendingReviews },
       periodDeployments,
-      changeFailureRate: completedChanges ? Number((failedChanges / completedChanges * 100).toFixed(1)) : 0,
-      deploymentSuccessRate: completedChanges ? Number(((outcomeCounts.success || 0) / completedChanges * 100).toFixed(1)) : 0,
+      completedReleases,
+      changeFailureRate: completedReleases ? Number((failedReleases / completedReleases * 100).toFixed(1)) : null,
+      deploymentSuccessRate: completedReleases ? Number(((outcomeCounts.success || 0) / completedReleases * 100).toFixed(1)) : null,
       meanTimeToResolveHours: resolutionStats[0] ? Number(resolutionStats[0].hours.toFixed(1)) : null,
       deploymentsByEnvironment: Object.fromEntries(environments.map(key => [key, byEnvironment.find(row => row._id === key)?.count || 0])),
       openIncidentsBySeverity: Object.fromEntries(severities.map(key => [key, bySeverity.find(row => row._id === key)?.count || 0])),

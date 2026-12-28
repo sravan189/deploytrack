@@ -2,7 +2,7 @@
 
 ## Verification · 2026-12-27
 
-- `npm.cmd test`: passed, 27 tests. MongoDB Memory Server workflows cover registration, authentication, releases, incidents, change risk scoring and recalculation at submission, required controls, submission/resubmission, reviewer authorization, self-approval prevention, filter-independent review counts, and dashboard aggregates.
+- `npm.cmd test`: passed, 31 tests (27 server, 4 client). MongoDB Memory Server workflows cover registration, authentication, releases, incidents, change risk scoring and recalculation at submission, required controls, submission/resubmission, reviewer authorization, self-approval prevention, filter-independent review counts, and dashboard aggregates. Client tests cover CSV quoting, UTC timestamps, formula protection, and empty results.
 - `npm.cmd run lint`: passed for the server and client.
 - `npm.cmd run build`: passed; Vite produced the release-governance production bundle.
 - `git diff --check`: passed before publication.
@@ -10,6 +10,7 @@
 - A 14-scene local browser demonstration was recorded. Desktop and 390 px mobile layouts were reviewed. The mobile sidebar label clipping found in the first pass was corrected before the final recording.
 - GitHub Actions CI passed for commit `d9b9880` on `main`.
 - After the Render manual deploy, the public `/api/health` endpoint returned HTTP 200 with MongoDB connected. The served frontend bundle was checked and no longer contains the Northstar or Acme labels.
+- Dashboard wording now distinguishes recorded release outcomes from live service health, and the operations history can export the currently filtered rows as a formula-safe CSV.
 - The hosted release, change-review, and incident workflows were not exercised with writes against the production database. Their persistence and authorization workflows are covered by the automated MongoDB Memory Server suite.
 
 ## Coverage

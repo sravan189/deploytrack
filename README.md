@@ -15,8 +15,9 @@ Render auto-deploys `main` when repository webhooks are active. If the live page
 - **Service inventory:** searchable service catalog with owning team, criticality tier, availability target, repository, and technology context, plus edit permissions and administrative archival.
 - **Release register:** semantic versions, commit provenance, environment, release notes, date/status filters, duplicate protection, and guarded lifecycle transitions.
 - **Incident response:** severity/status queue, service and release links, required resolution notes, and role-aware actions.
-- **Command center:** review backlog, release activity, change failure rate, service production posture, incident triage, environment coverage, and upcoming change windows.
+- **Command center:** review backlog, release activity, release failure rate, recorded production release outcomes, incident triage, environment coverage, and upcoming change windows.
 - **Global search:** keyboard search (`Ctrl+K`) across services, releases, incidents, and change proposals.
+- **Operations export:** download the currently filtered activity history as a UTF-8 CSV with UTC timestamps and spreadsheet-formula protection.
 
 ## Architecture
 
@@ -85,7 +86,7 @@ Protected routes require `Authorization: Bearer <token>`.
 
 ## Verification
 
-`npm test` runs Node's test runner, including MongoDB Memory Server workflows. It covers authentication, service and release validation, change-risk calculation, change submission and reviewer permissions, incident resolution, dashboard aggregation, and role checks. `npm run lint` and `npm run build` are the static and production-bundle checks. See [`docs/test-report.md`](docs/test-report.md) for the latest results and the limits of local verification.
+`npm test` runs Node's test runner for server workflows and client CSV export safety. It covers authentication, service and release validation, change-risk calculation, change submission and reviewer permissions, incident resolution, dashboard aggregation, role checks, CSV escaping, UTC timestamps, and formula-injection protection. `npm run lint` and `npm run build` are the static and production-bundle checks. See [`docs/test-report.md`](docs/test-report.md) for the latest results and the limits of local verification.
 
 ## Screenshots and demonstration
 

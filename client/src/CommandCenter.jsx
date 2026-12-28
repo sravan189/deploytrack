@@ -16,13 +16,31 @@ const date = (value) =>
   value
     ? new Date(value).toLocaleDateString([], { month: "short", day: "numeric" })
     : "No production release";
+const releaseOutcome = (posture) => ({
+  operational: "Succeeded",
+  attention: "Failed / rolled back",
+  deploying: "In progress",
+  unknown: "No release",
+}[posture] || "No release");
 
 export default function CommandCenter({ summary, period, onPeriodChange, onCreate }) {
   const cards = [
-    { label: "Services monitored", value: number(summary?.totals.services), note: "Active in the catalog", icon: Box, tone: "violet" },
+    {
+      label: "Active services",
+      value: number(summary?.totals.services),
+      note: "Registered in the service catalog",
+      icon: Box,
+      tone: "violet",
+    },
     { label: "Changes in review", value: number(summary?.totals.pendingReviews), note: "Awaiting an independent decision", icon: ShieldCheck, tone: "blue" },
     { label: `Releases · ${period} days`, value: number(summary?.periodDeployments), note: "Across every environment", icon: Rocket, tone: "violet" },
-    { label: "Change failure rate", value: `${summary?.changeFailureRate ?? 0}%`, note: "Failed or rolled back", icon: Workflow, tone: "amber" },
+    {
+      label: "Release failure rate",
+      value: summary?.completedReleases ? `${summary.changeFailureRate}%` : "—",
+      note: `${number(summary?.completedReleases)} completed outcomes · ${period} days`,
+      icon: Workflow,
+      tone: summary?.changeFailureRate ? "amber" : "green",
+    },
     { label: "Open incidents", value: number(summary?.totals.openIncidents), note: "Require team attention", icon: Siren, tone: summary?.totals.openIncidents ? "red" : "green" },
   ];
   const chart = summary?.dailyDeployments || [];
@@ -111,19 +129,19 @@ export default function CommandCenter({ summary, period, onPeriodChange, onCreat
           <section className="operations-grid lower-operations-grid">
             <article className="surface service-posture-panel">
               <header className="surface-heading">
-                <div><span className="eyebrow">PRODUCTION</span><h2>Service posture</h2><p>Most recent production release for each active service</p></div>
+                <div><span className="eyebrow">PRODUCTION RELEASES</span><h2>Latest release status</h2><p>Recorded release outcomes, not live service health.</p></div>
                 <button className="surface-link" onClick={() => onCreate("Services")}>All services <ArrowUpRight size={14} /></button>
               </header>
               {(summary?.productionServices || []).length ? (
                 <div className="posture-table">
-                  <div className="posture-table-head"><span>SERVICE</span><span>CURRENT RELEASE</span><span>POSTURE</span><span>LAST DEPLOYED</span></div>
+                  <div className="posture-table-head"><span>SERVICE</span><span>VERSION</span><span>OUTCOME</span><span>LAST ACTIVITY</span></div>
                   {summary.productionServices.map((service) => (
-                    <div className="posture-row" key={service._id}>
-                      <span className="posture-service"><i><Box size={15} /></i><b>{service.name}</b></span>
-                      <span className="release-version">{service.version ? `v${service.version}` : "—"}</span>
-                      <span><em className={`posture-state posture-${service.posture}`}>{service.posture === "operational" ? "Operational" : service.posture === "attention" ? "Review needed" : service.posture === "deploying" ? "Deploying" : "No release"}</em></span>
-                      <time>{date(service.createdAt)}</time>
-                    </div>
+                      <div className="posture-row" key={service._id}>
+                        <span className="posture-service"><i><Box size={15} /></i><b>{service.name}</b></span>
+                        <span className="release-version">{service.version ? `v${service.version}` : "—"}</span>
+                        <span><em className={`posture-state posture-${service.posture}`}>{releaseOutcome(service.posture)}</em></span>
+                        <time>{date(service.lastActivityAt)}</time>
+                      </div>
                   ))}
                 </div>
               ) : <div className="quiet-empty">No active services are registered yet.</div>}
@@ -140,8 +158,23 @@ export default function CommandCenter({ summary, period, onPeriodChange, onCreat
               <div className="mttr-card"><span><Clock3 size={16} /> Mean time to resolve</span><b>{summary?.meanTimeToResolveHours == null ? "—" : `${summary.meanTimeToResolveHours}h`}</b><small>Resolved incidents · selected period</small></div>
             </article>
             <article className="surface upcoming-change-panel">
-              <header className="surface-heading"><div><span className="eyebrow">CHANGE WINDOW</span><h2>Scheduled changes</h2><p>Reviewed proposals and upcoming windows</p></div><button className="icon-link" onClick={() => onCreate("Changes")} aria-label="Open change control"><ArrowUpRight size={17} /></button></header>
-              {(summary?.upcomingChanges || []).length ? <div className="upcoming-change-list">{summary.upcomingChanges.map(change => <button key={change._id} onClick={() => onCreate("Changes")}><span className={`change-risk-marker risk-${change.risk?.tier}`} /><span><b>{change.title}</b><small>{change.service?.name || "Service"} · {change.environment}</small></span><time>{date(change.plannedFor)}</time></button>)}</div> : <div className="upcoming-empty"><Clock3 size={22} /><b>No scheduled changes</b><span>Approved change windows appear here.</span></div>}
+              <header className="surface-heading"><div><span className="eyebrow">CHANGE WINDOW</span><h2>Scheduled changes</h2><p>Upcoming windows with review state</p></div><button className="icon-link" onClick={() => onCreate("Changes")} aria-label="Open change control"><ArrowUpRight size={17} /></button></header>
+              {(summary?.upcomingChanges || []).length ? (
+                <div className="upcoming-change-list">
+                  {summary.upcomingChanges.map((change) => (
+                    <button key={change._id} onClick={() => onCreate("Changes")}>
+                      <span className={`change-risk-marker risk-${change.risk?.tier}`} />
+                      <span>
+                        <b>{change.title}</b>
+                        <small>{change.service?.name || "Service"} · {change.environment} · {change.status === "approved" ? "Approved" : "In review"}</small>
+                      </span>
+                      <time>{date(change.plannedFor)}</time>
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <div className="upcoming-empty"><Clock3 size={22} /><b>No scheduled changes</b><span>There are no upcoming review windows.</span></div>
+              )}
               <button className="surface-link" onClick={() => onCreate("Changes")}>Review change queue <ArrowUpRight size={14} /></button>
             </article>
           </section>
