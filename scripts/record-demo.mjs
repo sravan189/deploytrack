@@ -131,7 +131,7 @@ await waitFor('document.querySelector(".dialog") === null');
 
 await evaluate(`(${clickNavigation.toString()})('Operations history')`);
 await waitFor('document.querySelectorAll(".change-log-row").length >= 2');
-await capture('Operational history', 'Review release and incident records together with their current status.');
+await capture('Operations history and CSV export', 'Review release and incident records, then export the filtered history as a protected CSV.');
 
 await evaluate(`(${clickNavigation.toString()})('Command center')`);
 await waitFor('document.querySelector(".command-center") !== null');
